@@ -16,7 +16,7 @@
 }
 
 .app__main {
-  padding: 28px 18px 24px;
+  padding: 28px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -2801,7 +2801,10 @@
 
 /* ─── Mobile fine-tuning ───────────────────────────────────── */
 @media (max-width: 380px) {
-  .app__main { padding: 24px 14px 24px; gap: 14px; }
+  .app__main {
+    padding: 24px max(20px, env(safe-area-inset-right)) 24px max(20px, env(safe-area-inset-left));
+    gap: 14px;
+  }
   .figure__num { font-size: 76px; }
   .dial__num { font-size: 120px; }
   .page-header__title { font-size: 30px; }

@@ -87,8 +87,13 @@ export default function App() {
     <div className="app">
       <UpdateBanner />
       <InstallPrompt />
+      <header className="desktop-brand" aria-label="Calira">
+        <span className="desktop-brand__mark">c</span>
+        <span>Calira</span>
+        <small>dein Kopfschmerz-Tagebuch</small>
+      </header>
       <div className="app__pages" ref={pagesRef}>
-        <main className={`app__main ${enterDir ? `app__main--${enterDir}` : ''}`} key={tab}>
+        <main className={`app__main app__main--${tab} ${enterDir ? `app__main--${enterDir}` : ''}`} key={tab}>
           {tab === 'home' && <Home />}
           {tab === 'history' && <History />}
           {tab === 'supplements' && <Supplements />}
@@ -100,6 +105,7 @@ export default function App() {
       {legal && <Legal section={legal} onClose={() => setLegal(null)} />}
 
       <nav className="tabbar">
+        <div className="tabbar__caption">MENÜ</div>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -111,6 +117,7 @@ export default function App() {
             <span>{t.label}</span>
           </button>
         ))}
+        <div className="tabbar__foot">Deine Einträge bleiben<br />auf diesem Gerät.</div>
       </nav>
     </div>
   )

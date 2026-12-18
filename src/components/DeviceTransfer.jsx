@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react'
+import QRCode from 'qrcode'
+import { BrowserQRCodeReader } from '@zxing/browser'
+import { actions, useData } from '../lib/store'
+import Icon from './Icon'
+
+const STUN = [{ urls: 'stun:stun.l.google.com:19302' }]
+
+function waitForIce(pc) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Die Verbindung konnte nicht vorbereitet werden. Bitte versuche es noch einmal.')), 20000)
+    const done = () => {
+      if (pc.iceGatheringState !== 'complete') return
+      clearTimeout(timer)
+      pc.removeEventListener('icegatheringstatechange', done)
+      resolve()
+    }
+    pc.addEventListener('icegatheringstatechange', done)
+  })
+}
+
+function QR({ value, label }) {
+  const ref = useRef(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    setError('')
+    QRCode.toCanvas(ref.current, value, { errorCorrectionLevel: 'L', margin: 2, width: 300, color: { dark: '#201b16', light: '#ffffff' } })
+      .catch(() => { if (active) setError('Der Code ist zu groß. Bitte versuche es erneut.') })
+    return () => { active = false }
+  }, [value])
+  return <div className="device-transfer__qr-wrap">
+    {error ? <p className="device-transfer__error">{error}</p> : <canvas ref={ref} aria-label={label} />}
+  </div>
+}
+
+function QRScanner({ onScan, onCancel }) {
+  const video = useRef(null)
+  const onScanRef = useRef(onScan)
+  const [error, setError] = useState('')
+  useEffect(() => { onScanRef.current = onScan }, [onScan])
+  useEffect(() => {
+    let active = true
+    const reader = new BrowserQRCodeReader()
+    let controls
+    reader.decodeFromVideoDevice(undefined, video.current, (result, scanError, control) => {
+      controls = control
+      if (!active || !result) return
+      active = false
+      controls?.stop()
+      onScanRef.current(result.getText())
+    }).catch(() => { if (active) setError('Kamera nicht verfügbar. Erlaube den Kamerazugriff oder öffne Calira über eine sichere HTTPS-Verbindung.') })
+    return () => { active = false; controls?.stop() }
+  }, [])
+  return <div className="device-transfer__scanner">
+    <video ref={video} muted playsInline />
+    {error && <p className="device-transfer__error">{error}</p>}
+    <button className="btn btn-soft btn-block" onClick={onCancel}>Abbrechen</button>
+  </div>
+}
+
+function parseSignal(text, expected) {
+  const parsed = JSON.parse(text)
+  if (parsed?.calira !== 'pair-v1' || parsed.type !== expected || typeof parsed.sdp !== 'string') {
+    throw new Error('Das ist kein gültiger Calira-Kopplungscode.')
+  }
+  return parsed
+}
+
+export default function DeviceTransfer() {
+  const data = useData()
+  const [phase, setPhase] = useState('idle')
+  const [qr, setQr] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState(null)
+  const pcRef = useRef(null)
+  const channelRef = useRef(null)
+  const partsRef = useRef([])
+
+  function closePeer() {
+    channelRef.current?.close()
+    pcRef.current?.close()
+    channelRef.current = null
+    pcRef.current = null
+  }
+  useEffect(() => () => closePeer(), [])
+
+  function receiveChannel(channel, sendData = false) {
+    channelRef.current = channel
+    channel.onmessage = (event) => {
+      try {
+        const part = JSON.parse(event.data)
+        if (part.kind !== 'data' || !Number.isInteger(part.index) || !Number.isInteger(part.total) || part.total < 1 || part.total > 1000 || part.index < 0 || part.index >= part.total || typeof part.value !== 'string') return
+        partsRef.current[part.index] = part.value
+        if (partsRef.current.filter(Boolean).length !== part.total) return
+        const incoming = JSON.parse(partsRef.current.join(''))
+        partsRef.current = []
+        setPending(incoming)
+        setPhase('received')
+        setMessage('Daten angekommen. Entscheide, wie du sie übernehmen möchtest.')
+      } catch {
+        setMessage('Der Datentransfer konnte nicht gelesen werden.')
+      }
+    }
+    channel.onopen = () => {
+      setPhase('connected')
+      setMessage('Verbunden. Die Daten werden direkt übertragen …')
+      if (sendData) {
+        const serialized = JSON.stringify(data)
+        const size = 12000
+        const total = Math.ceil(serialized.length / size)
+        for (let index = 0; index < total; index++) {
+          channel.send(JSON.stringify({ kind: 'data', index, total, value: serialized.slice(index * size, (index + 1) * size) }))
+        }
+        setMessage('Übertragung läuft. Lass beide Geräte geöffnet.')
+      }
+    }
+    channel.onclose = () => {
+      if (phase !== 'received') setMessage('Verbindung beendet.')
+    }
+  }
+
+  async function createDesktopCode() {
+    closePeer()
+    setMessage('Erstelle den einmaligen Kopplungscode …')
+    try {
+      const pc = new RTCPeerConnection({ iceServers: STUN })
+      pcRef.current = pc
+      receiveChannel(pc.createDataChannel('calira-data'))
+      const offer = await pc.createOffer()
+      await pc.setLocalDescription(offer)
+      await waitForIce(pc)
+      setQr(JSON.stringify({ calira: 'pair-v1', type: 'offer', sdp: pc.localDescription.sdp }))
+      setPhase('offer')
+      setMessage('Scanne diesen Code mit Calira auf deinem Handy.')
+    } catch (error) {
+      closePeer()
+      setMessage(error.message || 'Der Kopplungscode konnte nicht erstellt werden.')
+    }
+  }
+
+  async function acceptPhoneCode(text) {
+    setScanning(false)
+    try {
+      const answer = parseSignal(text, 'answer')
+      if (!pcRef.current) throw new Error('Erstelle zuerst am Desktop einen Kopplungscode.')
+      await pcRef.current.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
+      setPhase('connecting')
+      setMessage('Code erkannt. Stelle Direktverbindung her …')
+    } catch (error) { setMessage(error.message || 'Der Code konnte nicht gelesen werden.') }
+  }
+
+  async function scanDesktopCode(text) {
+    setScanning(false)
+    closePeer()
+    try {
+      const offer = parseSignal(text, 'offer')
+      const pc = new RTCPeerConnection({ iceServers: STUN })
+      pcRef.current = pc
+      pc.ondatachannel = (event) => receiveChannel(event.channel, true)
+      await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp })
+      const answer = await pc.createAnswer()
+      await pc.setLocalDescription(answer)
+      await waitForIce(pc)
+      setQr(JSON.stringify({ calira: 'pair-v1', type: 'answer', sdp: pc.localDescription.sdp }))
+      setPhase('answer')
+      setMessage('Jetzt diesen Code mit der Desktop-Kamera scannen.')
+    } catch (error) { closePeer(); setMessage(error.message || 'Kopplung fehlgeschlagen.') }
+  }
+
+  function applyIncoming(merge) {
+    try {
+      const counts = actions.importData(pending, { merge })
+      setPending(null)
+      setQr('')
+      closePeer()
+      setPhase('done')
+      setMessage(`Übernommen: ${counts.checkIns} Check-ins, ${counts.medications} Medikamente, ${counts.supplements} Supplements und ${counts.flares} Schübe.`)
+    } catch (error) { setMessage(error.message || 'Die Daten konnten nicht übernommen werden.') }
+  }
+
+  function reset() {
+    closePeer()
+    setPhase('idle')
+    setQr('')
+    setScanning(false)
+    setPending(null)
+    setMessage('')
+    partsRef.current = []
+  }
+
+  return <section className="device-transfer card">
+    <div className="settings-card__head">
+      <div className="settings-card__title"><span className="settings-card__icon"><Icon name="refresh" size={14} /></span><span>Geräte verbinden</span></div>
+      <span className="settings-card__meta">ohne Konto</span>
+    </div>
+    <div className="settings-card__body">
+      <p className="settings-row__hint">Übertrage dein Tagebuch einmalig zwischen Handy und Desktop. Der QR-Code enthält nur Verbindungsdaten; deine Einträge gehen direkt und verschlüsselt zwischen den Geräten.</p>
+      {phase === 'idle' && <div className="device-transfer__actions">
+        <button className="btn btn-soft" onClick={createDesktopCode}><Icon name="download" size={15} /> Desktop vorbereiten</button>
+        <button className="btn btn-soft" onClick={() => { setScanning(true); setMessage('Scanne den QR-Code am Desktop.') }}><Icon name="spark" size={15} /> Handy verbinden</button>
+      </div>}
+      {message && <p className="device-transfer__message" role="status">{message}</p>}
+      {qr && <QR value={qr} label="Einmaliger Calira-Kopplungscode" />}
+      {phase === 'offer' && <button className="btn btn-soft btn-block" onClick={() => { setScanning(true); setMessage('Scanne jetzt den Antwort-Code auf deinem Handy.') }}>Antwort-Code scannen</button>}
+      {phase === 'answer' && <p className="device-transfer__hint">Lass den Code sichtbar, bis die Übertragung abgeschlossen ist.</p>}
+      {scanning && <QRScanner onScan={phase === 'offer' ? acceptPhoneCode : scanDesktopCode} onCancel={() => setScanning(false)} />}
+      {pending && <div className="device-transfer__confirm">
+        <strong>{pending.name ? `Daten von ${pending.name}` : 'Daten vom Handy'}</strong>
+        <span>{pending.checkIns?.length || 0} Check-ins · {pending.medications?.length || 0} Medikamente · {pending.supplements?.length || 0} Supplements · {pending.flares?.length || 0} Schübe</span>
+        <button className="btn btn-soft btn-block" onClick={() => applyIncoming(true)}>Zusammenführen</button>
+        <button className="btn btn-danger btn-block" onClick={() => { if (confirm('Vorhandene Einträge ersetzen?')) applyIncoming(false) }}>Vorhandene Daten ersetzen</button>
+      </div>}
+      {phase !== 'idle' && phase !== 'received' && <button className="btn btn-soft btn-block" onClick={reset}>Kopplung beenden</button>}
+      <p className="device-transfer__hint">Das ist kein dauerhaft synchronisiertes Konto. Beide Geräte müssen gleichzeitig geöffnet sein; ein späterer Transfer braucht einen neuen QR-Code. Für die Kamera muss die Seite über HTTPS laufen.</p>
+      {phase === 'idle' && <p className="device-transfer__hint">Desktop: „Desktop vorbereiten“ wählen. Handy: „Handy verbinden“ wählen.</p>}
+    </div>
+  </section>
+}

@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share'
 import { useData, actions } from '../lib/store'
 import Icon from '../components/Icon'
 import PrintReport from '../components/PrintReport'
+import DeviceTransfer from '../components/DeviceTransfer'
 import { getPrefs, setPrefs, permissionStatus, requestPermission, refreshPermissionStatus, syncNativeNotifications, fireTest, diagnose, triggerNow, isStandalone, isIOS } from '../lib/notify'
 import { fetchDayPressure } from '../lib/weather'
 import { todayKey } from '../lib/storage'
@@ -105,6 +106,8 @@ export default function Settings() {
 
       {/* ───────────────── Benachrichtigungen ───────────────── */}
       <NotificationsCard />
+
+      <DeviceTransfer />
 
       {/* ───────────────── Daten ───────────────── */}
       <SettingsCard icon="download" title="Deine Daten" meta={`${total} Einträge`}>

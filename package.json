@@ -22,6 +22,8 @@
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/preferences": "^9.0.2",
     "@capacitor/share": "^9.0.2",
+    "@zxing/browser": "^0.2.1",
+    "qrcode": "^1.5.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

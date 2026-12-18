@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { evaluateTriggers, dispatch, getPrefs, permissionStatus } from '../lib/notify'
+import { evaluateTriggers, dispatch, getPrefs, permissionStatus, refreshPermissionStatus, syncNativeNotifications } from '../lib/notify'
 import { fetchDayPressure } from '../lib/weather'
 import { todayKey } from '../lib/storage'
 
@@ -18,6 +18,54 @@ export function useNotifications(data) {
   useEffect(() => {
     dataRef.current = data
   }, [data])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined
+    let cancelled = false
+    async function sync() {
+      await refreshPermissionStatus()
+      if (!cancelled) await syncNativeNotifications(dataRef.current)
+    }
+    function onVisible() {
+      if (document.visibilityState === 'visible') sync()
+    }
+    sync()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [data])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined
+    let cancelled = false
+    async function tickNative() {
+      await refreshPermissionStatus()
+      const prefs = getPrefs()
+      if (!prefs.enabled || permissionStatus() !== 'granted') return
+      const key = todayKey()
+      if (lastPressureKeyRef.current !== key || !pressureRef.current) {
+        pressureRef.current = await fetchDayPressure(key).catch(() => null)
+        lastPressureKeyRef.current = key
+      }
+      if (cancelled) return
+      const events = evaluateTriggers({ data: dataRef.current, dayPressure: pressureRef.current })
+        .filter((event) => !event.key.startsWith('slot:'))
+      if (events.length) await dispatch(events)
+    }
+    function onVisible() {
+      if (document.visibilityState === 'visible') tickNative()
+    }
+    tickNative()
+    const id = setInterval(tickNative, TICK_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return undefined

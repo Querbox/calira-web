@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useData, actions } from './lib/store'
 import Home from './screens/Home'
+import Supplements from './screens/Supplements'
 import History from './screens/History'
 import Settings from './screens/Settings'
 import Icon from './components/Icon'
@@ -14,6 +15,7 @@ import { useNotifications } from './hooks/useNotifications'
 const TABS = [
   { id: 'home', label: 'Heute', icon: 'sun' },
   { id: 'history', label: 'Verlauf', icon: 'history' },
+  { id: 'supplements', label: 'Nährstoffe', icon: 'spark' },
   { id: 'settings', label: 'Mehr', icon: 'settings' },
 ]
 
@@ -89,6 +91,7 @@ export default function App() {
         <main className={`app__main ${enterDir ? `app__main--${enterDir}` : ''}`} key={tab}>
           {tab === 'home' && <Home />}
           {tab === 'history' && <History />}
+          {tab === 'supplements' && <Supplements />}
           {tab === 'settings' && <Settings />}
           <LegalFooter />
         </main>

@@ -33,6 +33,12 @@ export const actions = {
       medications: [...s.medications, { id: uid(), timestamp: Date.now(), ...entry }],
     }))
   },
+  addSupplement(entry) {
+    set((s) => ({
+      ...s,
+      supplements: [...(s.supplements || []), { id: uid(), timestamp: Date.now(), ...entry }],
+    }))
+  },
   addFlare(entry) {
     set((s) => ({
       ...s,
@@ -77,7 +83,7 @@ export const actions = {
     }))
   },
   reset() {
-    set((s) => ({ checkIns: [], medications: [], flares: [], notes: {}, name: s.name }))
+    set((s) => ({ checkIns: [], medications: [], supplements: [], flares: [], notes: {}, name: s.name }))
   },
   setName(name) {
     set((s) => ({ ...s, name: (name || '').trim() }))
@@ -105,7 +111,8 @@ export const actions = {
     const ck = Array.isArray(json.checkIns) ? json.checkIns : null
     const md = Array.isArray(json.medications) ? json.medications : null
     const fl = Array.isArray(json.flares) ? json.flares : null
-    if (!ck && !md && !fl) throw new Error('Datei enthält keine erkennbaren Einträge.')
+    const su = Array.isArray(json.supplements) ? json.supplements : null
+    if (!ck && !md && !fl && !su) throw new Error('Datei enthält keine erkennbaren Einträge.')
 
     set((s) => {
       if (merge) {
@@ -117,6 +124,7 @@ export const actions = {
           ...s,
           checkIns: ck ? dedupe(s.checkIns, ck) : s.checkIns,
           medications: md ? dedupe(s.medications, md) : s.medications,
+          supplements: su ? dedupe(s.supplements || [], su) : (s.supplements || []),
           flares: fl ? dedupe(s.flares, fl) : s.flares,
           name: json.name || s.name,
         }
@@ -125,6 +133,7 @@ export const actions = {
         ...s,
         checkIns: ck ?? [],
         medications: md ?? [],
+        supplements: su ?? [],
         flares: fl ?? [],
         notes: json.notes && typeof json.notes === 'object' ? json.notes : {},
         name: typeof json.name === 'string' ? json.name : s.name,
@@ -133,6 +142,7 @@ export const actions = {
     return {
       checkIns: ck?.length || 0,
       medications: md?.length || 0,
+      supplements: su?.length || 0,
       flares: fl?.length || 0,
     }
   },

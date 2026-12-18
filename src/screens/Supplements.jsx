@@ -3,14 +3,6 @@ import { dayKeyOf } from '../lib/storage'
 import { useData, actions } from '../lib/store'
 import Icon from '../components/Icon'
 
-const CATEGORIES = [
-  'Zellenergie',
-  'Membranen & Muskeln',
-  'Zyklus & Elektrolyte',
-  'Darm & Zellschutz',
-  'Eigene Kategorie',
-]
-
 function localParts(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0')
   return {
@@ -19,29 +11,31 @@ function localParts(date = new Date()) {
   }
 }
 
+const EMPTY_SUPPLEMENTS = []
+
 export default function Supplements() {
   const data = useData()
   const initial = useMemo(() => localParts(), [])
   const [name, setName] = useState('')
-  const [category, setCategory] = useState(CATEGORIES[0])
-  const [customCategory, setCustomCategory] = useState('')
   const [dose, setDose] = useState('')
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
   const [note, setNote] = useState('')
 
-  const supplements = Array.isArray(data.supplements) ? data.supplements : []
+  const supplements = Array.isArray(data.supplements) ? data.supplements : EMPTY_SUPPLEMENTS
   const recent = [...supplements].sort((a, b) => b.timestamp - a.timestamp).slice(0, 40)
+  const suggestions = [...new Set(supplements.map((item) => item.supplementName).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'de'))
   const observations = useMemo(() => compareDays(data.checkIns, supplements), [data.checkIns, supplements])
 
   function submit(e) {
     e.preventDefault()
-    if (!name.trim() || !date || !time) return
-    const timestamp = new Date(`${date}T${time}:00`).getTime()
+    if (!name.trim()) return
+    const now = new Date()
+    const timestamp = new Date(`${date || localParts(now).date}T${time || localParts(now).time}:00`).getTime()
     if (!Number.isFinite(timestamp)) return
     actions.addSupplement({
       supplementName: name.trim(),
-      category: category === 'Eigene Kategorie' ? (customCategory.trim() || 'Eigene Kategorie') : category,
       dosage: dose.trim(),
       note: note.trim(),
       timestamp,
@@ -51,100 +45,109 @@ export default function Supplements() {
     setNote('')
     setDate(localParts().date)
     setTime(localParts().time)
+    document.getElementById('supplement-name')?.focus()
   }
 
   return (
     <>
       <header className="page-header">
-        <div className="page-header__eyebrow"><Icon name="spark" size={12} /> Persönliches Tracking</div>
-        <h1 className="page-header__title">Nährstoffe & <em>Supplements</em></h1>
+        <div className="page-header__eyebrow"><Icon name="pill" size={12} /> Einfach festhalten</div>
+        <h1 className="page-header__title">Meine <em>Supplements</em></h1>
       </header>
 
-      <div className="card">
+      <section className="card supplement-card" aria-labelledby="supplement-form-title">
         <div className="section__head" style={{ padding: '0 0 8px' }}>
-          <div className="section__title">Einnahme festhalten</div>
+          <div className="section__title" id="supplement-form-title">Was hast du genommen?</div>
         </div>
-        <p className="muted" style={{ fontSize: 13, margin: '0 0 16px' }}>
-          Trage ein, was du selbst beobachten möchtest. Calira bewertet keine Präparate und gibt keine Einnahmeempfehlungen.
+        <p className="muted supplement-card__intro">
+          Ein kurzer Eintrag reicht. Calira gibt keine Einnahmeempfehlungen.
         </p>
-        <form onSubmit={submit}>
-          <label className="field-label" htmlFor="supplement-name">Präparat oder Nährstoff</label>
-          <input id="supplement-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. mein Präparat" maxLength={80} required />
+        <form onSubmit={submit} className="supplement-form">
+          <label className="field-label" htmlFor="supplement-name">Name</label>
+          <input
+            id="supplement-name"
+            className="input supplement-form__name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="z. B. Magnesium"
+            list="supplement-suggestions"
+            maxLength={80}
+            autoComplete="off"
+            required
+          />
+          <datalist id="supplement-suggestions">
+            {suggestions.map((item) => <option key={item} value={item} />)}
+          </datalist>
 
-          <label className="field-label" htmlFor="supplement-category" style={{ marginTop: 14 }}>Themenfeld</label>
-          <select id="supplement-category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
-          </select>
-          {category === 'Eigene Kategorie' && (
-            <input className="input" style={{ marginTop: 8 }} value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} placeholder="Eigene Kategorie" maxLength={50} />
-          )}
+          <label className="field-label" htmlFor="supplement-dose">Menge (optional)</label>
+          <input
+            id="supplement-dose"
+            className="input"
+            value={dose}
+            onChange={(e) => setDose(e.target.value)}
+            placeholder="z. B. 1 Kapsel"
+            maxLength={50}
+          />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-            <label>
-              <span className="field-label">Menge (optional)</span>
-              <input className="input" value={dose} onChange={(e) => setDose(e.target.value)} placeholder="z. B. 1 Kapsel" maxLength={50} />
-            </label>
-            <label>
-              <span className="field-label">Uhrzeit</span>
-              <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
-            </label>
-          </div>
-          <label className="field-label" htmlFor="supplement-date" style={{ marginTop: 14 }}>Datum</label>
-          <input id="supplement-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <details className="supplement-form__details">
+            <summary>Anderen Zeitpunkt oder Notiz hinzufügen</summary>
+            <div className="supplement-form__details-body">
+              <label>
+                <span className="field-label">Datum</span>
+                <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label>
+                <span className="field-label">Uhrzeit</span>
+                <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+              <label className="supplement-form__note">
+                <span className="field-label">Notiz (optional)</span>
+                <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Was möchtest du dir merken?" rows={2} maxLength={240} />
+              </label>
+            </div>
+          </details>
 
-          <label className="field-label" htmlFor="supplement-note" style={{ marginTop: 14 }}>Notiz (optional)</label>
-          <textarea id="supplement-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Eigene Beobachtung oder Kontext" rows={2} maxLength={240} />
-
-          <button className="btn btn-accent btn-block" type="submit" style={{ marginTop: 16 }}>
+          <button className="btn btn-accent btn-block supplement-form__submit" type="submit">
             <Icon name="check" size={15} /> Einnahme speichern
           </button>
         </form>
-      </div>
+      </section>
 
-      <div className="card">
+      <section className="card" aria-labelledby="supplement-observations-title">
         <div className="section__head" style={{ padding: '0 0 8px' }}>
-          <div className="section__title">Persönlicher Verlauf</div>
+          <div className="section__title" id="supplement-observations-title">Deine Einträge im Vergleich</div>
           <div className="section__meta">letzte 30 Tage</div>
         </div>
-        <p className="muted" style={{ fontSize: 12, margin: '0 0 14px' }}>
-          Vergleich des durchschnittlichen Schmerzlevels an erfassten Tagen mit und ohne Einnahme desselben Eintrags.
+        <p className="muted supplement-card__copy">
+          Durchschnittliche Check-ins an Tagen mit und ohne erfasste Einnahme.
         </p>
         {observations.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>Sobald du Einträge und Check-ins gesammelt hast, erscheinen hier deine persönlichen Tagesvergleiche.</p>
+          <p className="supplement-empty">Mit ein paar Einträgen und Check-ins kannst du hier deinen Verlauf vergleichen.</p>
         ) : (
-          <ul className="entries">
+          <ul className="supplement-observations">
             {observations.map((item) => (
-              <li key={item.key} className="entry">
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="entry__title">{item.name}</div>
-                  <div className="entry__meta">{item.category}</div>
-                  <div className="entry__meta" style={{ marginTop: 6 }}>
-                    Mit Einnahme: {formatAvg(item.withAvg)} ({item.withDays} Tage)
-                    <br />
-                    Ohne Einnahme: {formatAvg(item.withoutAvg)} ({item.withoutDays} Tage)
-                  </div>
+              <li className="supplement-observation" key={item.key}>
+                <div className="supplement-observation__name">{item.name}</div>
+                <div className="supplement-observation__values">
+                  <span>Mit Einnahme <strong>{formatAvg(item.withAvg)}</strong><small>{item.withDays} {item.withDays === 1 ? 'Tag' : 'Tage'}</small></span>
+                  <span>Ohne Einnahme <strong>{formatAvg(item.withoutAvg)}</strong><small>{item.withoutDays} {item.withoutDays === 1 ? 'Tag' : 'Tage'}</small></span>
                 </div>
-                {item.withAvg != null && item.withoutAvg != null && (
-                  <span className="entry__num" aria-label="Unterschied im Mittelwert">
-                    {item.withAvg - item.withoutAvg > 0 ? '+' : ''}{(item.withAvg - item.withoutAvg).toFixed(1)}
-                  </span>
-                )}
               </li>
             ))}
           </ul>
         )}
-        <p className="muted" style={{ fontSize: 11, margin: '14px 0 0', lineHeight: 1.5 }}>
-          Das sind zeitliche Beobachtungen, kein Wirkungsnachweis. Unterschiede können auch durch andere Faktoren oder wenige Datenpunkte entstehen.
+        <p className="supplement-card__fineprint">
+          Das zeigt nur zeitliche Überschneidungen, keine Wirkung. Wenige Tage und andere Einflüsse können den Vergleich verändern.
         </p>
-      </div>
+      </section>
 
-      <div className="card">
+      <section className="card" aria-labelledby="supplement-recent-title">
         <div className="section__head" style={{ padding: '0 0 8px' }}>
-          <div className="section__title">Zuletzt erfasst</div>
-          <div className="section__meta">{supplements.length} Einträge</div>
+          <div className="section__title" id="supplement-recent-title">Zuletzt erfasst</div>
+          <div className="section__meta">{supplements.length} {supplements.length === 1 ? 'Eintrag' : 'Einträge'}</div>
         </div>
         {recent.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>Noch keine Einnahmen erfasst.</p>
+          <p className="supplement-empty">Deine Einträge erscheinen hier.</p>
         ) : (
           <ul className="entries">
             {recent.map((item) => (
@@ -155,24 +158,24 @@ export default function Supplements() {
                     <br />
                     {new Date(item.timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
                   </span>
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="supplement-entry__body">
                     <div className="entry__title">{item.supplementName}</div>
-                    <div className="entry__meta">{[item.category, item.dosage].filter(Boolean).join(' · ')}</div>
+                    {item.dosage && <div className="entry__meta">{item.dosage}</div>}
                     {item.note && <div className="entry__meta">{item.note}</div>}
                   </div>
-                  <button className="btn btn-text" onClick={() => actions.remove('supplements', item.id)} aria-label={`${item.supplementName} löschen`}>×</button>
+                  <button className="btn btn-text supplement-entry__delete" onClick={() => actions.remove('supplements', item.id)} aria-label={`${item.supplementName} löschen`}>Löschen</button>
                 </div>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </section>
     </>
   )
 }
 
 function formatAvg(value) {
-  return value == null ? '—' : `Ø ${value.toFixed(1)}/10`
+  return value == null ? '—' : `${value.toFixed(1)} von 10`
 }
 
 function compareDays(checkIns, supplements) {
@@ -189,9 +192,10 @@ function compareDays(checkIns, supplements) {
   const intakeDays = new Map()
   for (const entry of supplements || []) {
     if (entry.timestamp < cutoff) continue
-    const key = `${(entry.supplementName || '').trim().toLocaleLowerCase()}|${entry.category || ''}`
-    if (!key || key.startsWith('|')) continue
-    const group = intakeDays.get(key) || { name: entry.supplementName, category: entry.category || 'Eigene Kategorie', days: new Set() }
+    const name = (entry.supplementName || '').trim()
+    const key = name.toLocaleLowerCase()
+    if (!key) continue
+    const group = intakeDays.get(key) || { name, days: new Set() }
     group.days.add(dayKeyOf(entry.timestamp))
     intakeDays.set(key, group)
   }

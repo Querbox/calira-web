@@ -1,0 +1,8 @@
+{
+  "appId": "de.querbox.calira",
+  "appName": "Calira",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

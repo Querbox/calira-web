@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useData, actions } from './lib/store'
+import { useData } from './lib/store'
 import Home from './screens/Home'
 import Supplements from './screens/Supplements'
 import History from './screens/History'

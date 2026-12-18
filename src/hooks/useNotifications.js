@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { evaluateTriggers, dispatch, getPrefs, permissionStatus } from '../lib/notify'
 import { fetchDayPressure } from '../lib/weather'
 import { todayKey } from '../lib/storage'
@@ -11,11 +12,15 @@ const TICK_MS = 60 * 1000
  */
 export function useNotifications(data) {
   const dataRef = useRef(data)
-  dataRef.current = data
   const pressureRef = useRef(null)
   const lastPressureKeyRef = useRef(null)
 
   useEffect(() => {
+    dataRef.current = data
+  }, [data])
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return undefined
     let cancelled = false
 
     async function refreshPressure() {

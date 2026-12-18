@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import Icon from './Icon'
 
 /**
@@ -9,6 +10,7 @@ export default function UpdateBanner() {
   const [show, setShow] = useState(false)
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return undefined
     if (!('serviceWorker' in navigator)) return
 
     function onNewSW(reg) {
@@ -35,7 +37,7 @@ export default function UpdateBanner() {
     return () => window.removeEventListener('calira:update-available', handler)
   }, [])
 
-  if (!show) return null
+  if (Capacitor.isNativePlatform() || !show) return null
 
   function reload() {
     navigator.serviceWorker.getRegistration().then((reg) => {

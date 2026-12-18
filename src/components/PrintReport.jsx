@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { dayKeyOf } from '../lib/storage'
 import { topTriggers, monthlyMedUsage, monthLabel } from '../lib/insights'
-import { painLabel, painColor } from '../lib/pain'
+import { painLabel } from '../lib/pain'
 
 const DAYS = 28
 

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { TIME_SLOTS, painColor, painLabel, painTypeLabel, slotForHour } from '../lib/pain'
+import { TIME_SLOTS, painColor, painTypeLabel, slotForHour } from '../lib/pain'
 import { todayKey, dayKeyOf } from '../lib/storage'
 import { useData, actions } from '../lib/store'
 import DailyTimeline from '../components/DailyTimeline'
@@ -28,11 +28,17 @@ export default function Home() {
   const [pickerSlot, setPickerSlot] = useState(null)
   const [editing, setEditing] = useState(null)
   const [dayPressure, setDayPressure] = useState(null)
+  const [now, setNow] = useState(() => new Date())
   const [tipDismissed, setTipDismissed] = useState(() => {
     try { return Number(localStorage.getItem(TIP_DISMISS_KEY) || 0) >= 2 } catch { return false }
   })
 
   const key = todayKey()
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -51,7 +57,6 @@ export default function Home() {
   const max = today.length ? Math.max(...today.map((c) => c.painLevel)) : null
   const allDone = today.length >= 3
 
-  const now = new Date()
   const greeting = getGreeting(now.getHours())
   const currentSlotId = slotForHour(now.getHours())
 
@@ -72,7 +77,7 @@ export default function Home() {
     }
     const s = summarizeCurve(combined)
     return { state: 'ok', summary: s, weatherOnly, hasPressure: !!pressureSeries }
-  }, [data.checkIns, key, dayPressure])
+  }, [data.checkIns, key, dayPressure, now])
 
   // Mehrere Einträge pro Slot sind erlaubt — Schmerz schwankt im Lauf eines Vormittags.
   function slotEntries(slotId) {
@@ -100,7 +105,7 @@ export default function Home() {
     try {
       const n = Number(localStorage.getItem(TIP_DISMISS_KEY) || 0) + 1
       localStorage.setItem(TIP_DISMISS_KEY, String(n))
-    } catch {}
+    } catch { /* The tip is optional; the page stays usable without local storage. */ }
     setTipDismissed(true)
   }
 

@@ -198,7 +198,6 @@ export default function History() {
         <DayDetail
           day={openDay}
           data={data}
-          dayList={dayList}
           onNavigate={(delta) => {
             const idx = dayList.findIndex((d) => d.key === openDay.key)
             const next = dayList[idx + delta]
@@ -211,7 +210,7 @@ export default function History() {
   )
 }
 
-export function DayDetail({ day, data, dayList = [], onNavigate, onClose }) {
+export function DayDetail({ day, data, onNavigate, onClose }) {
   const sheetRef = useRef(null)
   const [editing, setEditing] = useState(null) // { kind, entry }
 

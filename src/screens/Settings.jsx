@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import { useData, actions } from '../lib/store'
 import Icon from '../components/Icon'
 import PrintReport from '../components/PrintReport'
@@ -24,7 +27,7 @@ const FONTS = [
 
 export default function Settings() {
   const data = useData()
-  const total = data.checkIns.length + data.medications.length + data.flares.length
+  const total = data.checkIns.length + data.medications.length + (data.supplements?.length || 0) + data.flares.length
   const fileInput = useRef(null)
   const [printing, setPrinting] = useState(false)
 
@@ -35,26 +38,43 @@ export default function Settings() {
     try {
       const text = await file.text()
       const parsed = JSON.parse(text)
-      const summary = `${parsed.checkIns?.length || 0} Check-ins · ${parsed.medications?.length || 0} Medis · ${parsed.flares?.length || 0} Schübe`
+      const summary = `${parsed.checkIns?.length || 0} Check-ins · ${parsed.medications?.length || 0} Medikamente · ${parsed.supplements?.length || 0} Supplements · ${parsed.flares?.length || 0} Schübe`
       const ok = confirm(
         `Import: ${summary}\n\nDeine aktuellen Einträge (${total}) werden überschrieben. Fortfahren?`
       )
       if (!ok) return
       const out = actions.importData(parsed, { merge: false })
-      alert(`Importiert: ${out.checkIns} Check-ins, ${out.medications} Medis, ${out.flares} Schübe.`)
+      alert(`Importiert: ${out.checkIns} Check-ins, ${out.medications} Medikamente, ${out.supplements || 0} Supplements, ${out.flares} Schübe.`)
     } catch (err) {
       alert(`Import fehlgeschlagen: ${err.message || err}`)
     }
   }
 
-  function exportData() {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  async function exportData() {
+    const contents = JSON.stringify(data, null, 2)
+    const filename = `calira-${new Date().toISOString().slice(0, 10)}.json`
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const file = await Filesystem.writeFile({
+          path: filename,
+          data: contents,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        })
+        await Share.share({ title: 'Calira-Datensicherung', url: file.uri, dialogTitle: 'Calira-Daten exportieren' })
+      } catch (err) {
+        alert(`Export fehlgeschlagen: ${err.message || err}`)
+      }
+      return
+    }
+
+    const blob = new Blob([contents], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `calira-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = filename
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   return (
@@ -89,12 +109,13 @@ export default function Settings() {
       {/* ───────────────── Daten ───────────────── */}
       <SettingsCard icon="download" title="Deine Daten" meta={`${total} Einträge`}>
         <p className="settings-row__hint">
-          Alle Einträge bleiben <em>lokal</em> in deinem Browser. Nichts wird hochgeladen, niemand kann mitlesen.
+          Deine Einträge bleiben <em>lokal auf diesem Gerät</em>. Sie werden nicht in ein Calira-Konto hochgeladen.
         </p>
 
         <div className="settings-stats">
           <Stat label="Check-ins" value={data.checkIns.length} />
-          <Stat label="Medis" value={data.medications.length} />
+          <Stat label="Medikamente" value={data.medications.length} />
+          <Stat label="Supplements" value={data.supplements?.length || 0} />
           <Stat label="Schübe" value={data.flares.length} />
         </div>
 
@@ -146,18 +167,24 @@ export default function Settings() {
 
       {/* ───────────────── App & Über ───────────────── */}
       <SettingsCard icon="refresh" title="App">
-        <p className="settings-row__hint">
-          Calira lädt automatisch frische Daten. Wenn etwas nach einem Update gleich aussieht,
-          ist meist der Cache der Home-Screen-App noch alt — dann hilft <em>Auf Updates prüfen</em>.
-          Deine Einträge bleiben erhalten.
-        </p>
-        <button
-          className="btn btn-soft btn-block"
-          style={{ marginTop: 12 }}
-          onClick={() => actions.checkForUpdates()}
-        >
-          <Icon name="refresh" size={15} /> Auf Updates prüfen & neu laden
-        </button>
+        {Capacitor.isNativePlatform() ? (
+          <p className="settings-row__hint">
+            Neue iOS-Versionen werden als App-Datei installiert. Deine Einträge bleiben auf diesem Gerät gespeichert.
+          </p>
+        ) : (
+          <>
+            <p className="settings-row__hint">
+              Calira lädt automatisch neue Versionen. Wenn die Web-App nach einem Update noch alt aussieht, kannst du sie hier neu laden. Deine Einträge bleiben erhalten.
+            </p>
+            <button
+              className="btn btn-soft btn-block"
+              style={{ marginTop: 12 }}
+              onClick={() => actions.checkForUpdates()}
+            >
+              <Icon name="refresh" size={15} /> Auf Updates prüfen & neu laden
+            </button>
+          </>
+        )}
 
         <div className="settings-subhead">Über Calira</div>
         <p className="settings-row__hint">
@@ -339,11 +366,24 @@ function ReachExplainer() {
 }
 
 function NotificationsCard() {
+  if (Capacitor.isNativePlatform()) {
+    return (
+      <SettingsCard icon="spark" title="Benachrichtigungen" meta="noch nicht verfügbar">
+        <p className="settings-row__hint">
+          iOS-Erinnerungen werden noch ergänzt. Die Web-Version kann Benachrichtigungen anbieten, wenn sie geöffnet ist.
+        </p>
+      </SettingsCard>
+    )
+  }
+  return <WebNotificationsCard />
+}
+
+function WebNotificationsCard() {
   const data = useData()
   const [prefs, setPrefsState] = useState(getPrefs())
   const [perm, setPerm] = useState(permissionStatus())
   const [testFeedback, setTestFeedback] = useState(null)
-  const [diag, setDiag] = useState([])
+  const [diagnosticNow, setDiagnosticNow] = useState(() => new Date())
   const [dayPressure, setDayPressure] = useState(null)
 
   useEffect(() => {
@@ -359,12 +399,16 @@ function NotificationsCard() {
     return () => { cancelled = true }
   }, [])
 
-  // Re-diagnose whenever prefs / perm / data / pressure changes
+  // Keep time-based trigger diagnostics fresh while deriving the display from current inputs.
   useEffect(() => {
-    setDiag(diagnose({ data, dayPressure }))
-    const id = setInterval(() => setDiag(diagnose({ data, dayPressure })), 30000)
+    const id = setInterval(() => setDiagnosticNow(new Date()), 30000)
     return () => clearInterval(id)
-  }, [data, dayPressure, prefs, perm])
+  }, [])
+
+  const diag = useMemo(
+    () => diagnose({ data, dayPressure, now: diagnosticNow, prefs, permission: perm }),
+    [data, dayPressure, diagnosticNow, prefs, perm]
+  )
 
   function update(patch) {
     const next = setPrefs(patch)
@@ -390,7 +434,7 @@ function NotificationsCard() {
   async function onTriggerNow() {
     const count = await triggerNow({ data, dayPressure })
     setTestFeedback(count > 0 ? `${count} gesendet` : 'nichts ausgelöst')
-    setDiag(diagnose({ data, dayPressure }))
+    setDiagnosticNow(new Date())
     setTimeout(() => setTestFeedback(null), 2500)
   }
 

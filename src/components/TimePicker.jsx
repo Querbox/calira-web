@@ -17,18 +17,13 @@ const PRESETS = [
 export default function TimePicker({ timestamp, onChange }) {
   const [custom, setCustom] = useState(false)
   const ref = new Date(timestamp)
-  const now = Date.now()
+  const [now] = useState(() => Date.now())
   const matchedPreset = PRESETS.find((p) => {
     if (p.offset === 0) return Math.abs(now - timestamp) < 60 * 1000
     return Math.abs(now + p.offset - timestamp) < 5 * 60 * 1000
   })
 
   const timeStr = `${String(ref.getHours()).padStart(2, '0')}:${String(ref.getMinutes()).padStart(2, '0')}`
-
-  function applyPreset(p) {
-    onChange(p.offset === 0 ? Date.now() : Date.now() + p.offset)
-    setCustom(false)
-  }
 
   function applyCustom(value) {
     const [h, m] = value.split(':').map(Number)
@@ -52,7 +47,10 @@ export default function TimePicker({ timestamp, onChange }) {
           <button
             key={p.label}
             className={`chip ${matchedPreset === p && !custom ? 'is-active' : ''}`}
-            onClick={() => applyPreset(p)}
+            onClick={() => {
+              onChange(Date.now() + p.offset)
+              setCustom(false)
+            }}
           >
             {p.label}
           </button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Icon from '../components/Icon'
 
-const STAND = '3. Juni 2026'
+const STAND = '18. Dezember 2026'
 
 export default function Legal({ section = 'imprint', onClose }) {
   const imprintRef = useRef(null)
@@ -123,10 +123,11 @@ export default function Legal({ section = 'imprint', onClose }) {
 
           <h3 className="legal__h3">2. Was Calira <em>nicht</em> tut</h3>
           <ul className="legal__list">
-            <li>Calira hat <em>keinen Server</em>. Es gibt keine Datenbank, kein Konto, kein Login.</li>
+            <li>Calira hat kein Nutzerkonto und kein eigenes Backend für deine Tagebuchdaten.</li>
             <li>
-              Deine Gesundheitsdaten (Check-ins, Schmerz, Medikamente, Schübe, Notizen) verlassen
-              <em> niemals deinen Browser</em>. Sie liegen ausschließlich im LocalStorage deines Geräts.
+              Deine Einträge (Check-ins, Schmerz, Medikamente, Supplements, Schübe und Notizen) werden
+              <em> lokal auf deinem Gerät</em> gespeichert. In der Web-Version nutzt Calira den Browser-Speicher;
+              in der iOS-App nutzt Calira den App-Speicher über Capacitor Preferences.
             </li>
             <li>Es gibt <em>kein Tracking</em>, keine Analytics, keine Cookies von Drittanbietern, keine Werbung.</li>
             <li>Es gibt <em>keine Newsletter</em> und keinerlei Profilbildung.</li>
@@ -137,7 +138,7 @@ export default function Legal({ section = 'imprint', onClose }) {
           <div className="legal__data-row">
             <div className="legal__data-row-title">Hosting bei GitHub Pages</div>
             <p>
-              Diese Webseite wird auf <em>GitHub Pages</em> (GitHub, Inc., 88 Colin P Kelly Jr Street,
+              Die Web-Version wird auf <em>GitHub Pages</em> (GitHub, Inc., 88 Colin P Kelly Jr Street,
               San Francisco, CA 94107, USA) gehostet. Beim Aufruf werden technisch notwendige Daten
               automatisch verarbeitet, insbesondere:
             </p>
@@ -164,7 +165,7 @@ export default function Legal({ section = 'imprint', onClose }) {
             </p>
             <ul className="legal__list">
               <li>
-                Dein Browser fragt deinen <em>ungefähren Standort</em> ab
+                Calira fragt deinen <em>ungefähren Standort</em> ab
                 (Geolocation-API — du musst explizit zustimmen).
               </li>
               <li>
@@ -188,30 +189,31 @@ export default function Legal({ section = 'imprint', onClose }) {
           </div>
 
           <div className="legal__data-row">
-            <div className="legal__data-row-title">LocalStorage / SessionStorage</div>
+            <div className="legal__data-row-title">Lokale Datenspeicherung</div>
             <p>
-              Alle deine Einträge sowie Einstellungen (Farbthema, Schriftpaarung,
-              Benachrichtigungs-Präferenzen) liegen ausschließlich in deinem Browser-Speicher.
-              Diese Daten werden <em>nicht übertragen</em>. Sie bleiben so lange erhalten, bis du sie
-              in Calira selbst löschst oder den Browser-Speicher leerst.
+              In der Web-Version liegen Tagebuchdaten und Einstellungen im lokalen Browser-Speicher.
+              In der iOS-App liegen Tagebuchdaten und Einstellungen im App-Speicher des Geräts.
+              Calira lädt diese Einträge nicht auf einen eigenen Server hoch. Du kannst sie in den
+              Einstellungen als JSON exportieren. Beim Löschen der iOS-App kann auch ihr lokaler Speicher
+              entfernt werden; exportiere wichtige Daten daher vorher.
             </p>
           </div>
 
           <div className="legal__data-row">
             <div className="legal__data-row-title">Service Worker (Offline-Funktion)</div>
             <p>
-              Calira registriert einen Service Worker, der Dateien lokal zwischenspeichert, damit
-              die App offline funktioniert und schnell lädt. Dabei werden keinerlei personenbezogene
-              Daten verarbeitet — nur App-Code und Icons werden gecached.
+              Die Web-Version registriert einen Service Worker, der App-Dateien lokal zwischenspeichert,
+              damit die Web-App offline funktioniert und schnell lädt. Tagebuchdaten werden dabei nicht
+              zwischengespeichert. Die native iOS-App registriert keinen Service Worker.
             </p>
           </div>
 
           <div className="legal__data-row">
             <div className="legal__data-row-title">Benachrichtigungen (optional)</div>
             <p>
-              Wenn du Benachrichtigungen aktivierst, fragt Calira die Browser-Berechtigung dafür an.
-              Es handelt sich um <em>lokale Benachrichtigungen</em>, die ausschließlich aus deinem
-              Browser heraus angezeigt werden. Es gibt keinen Push-Server und keine Übermittlung an Dritte.
+              In der Web-Version kannst du Browser-Benachrichtigungen aktivieren. Sie werden lokal aus
+              der geöffneten Web-App ausgelöst; Calira hat keinen Push-Server. Native iOS-Erinnerungen
+              sind derzeit noch nicht verfügbar.
             </p>
           </div>
 

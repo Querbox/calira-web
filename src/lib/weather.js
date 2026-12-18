@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 /**
  * Fetch current weather from Open-Meteo (free, no API key).
  * Returns { temperature, pressure, weatherCode, humidity, windSpeed, timestamp }
@@ -6,6 +8,8 @@
 
 const CACHE_KEY = 'calira:weather:cache'
 const CACHE_TTL = 20 * 60 * 1000 // 20 min
+let nativeLocationRequest = null
+let nativeLocationCache = null
 
 export async function fetchWeather() {
   // Check cache first
@@ -58,6 +62,9 @@ export async function fetchWeather() {
 }
 
 function getPosition() {
+  if (Capacitor.isNativePlatform()) {
+    return getNativePosition()
+  }
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject('no geolocation')
     navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -66,6 +73,35 @@ function getPosition() {
       maximumAge: 10 * 60 * 1000,
     })
   })
+}
+
+async function getNativePosition() {
+  const { Geolocation } = await import('@capacitor/geolocation')
+  if (nativeLocationCache && Date.now() - nativeLocationCache.timestamp < 10 * 60 * 1000) {
+    return nativeLocationCache.position
+  }
+  if (nativeLocationRequest) return nativeLocationRequest
+
+  nativeLocationRequest = (async () => {
+    const current = await Geolocation.checkPermissions()
+    if (current.location === 'denied') throw new Error('location permission denied')
+    if (current.location !== 'granted') {
+      const requested = await Geolocation.requestPermissions({ permissions: ['location'] })
+      if (requested.location !== 'granted') throw new Error('location permission denied')
+    }
+    const position = await Geolocation.getCurrentPosition({
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 10 * 60 * 1000,
+    })
+    nativeLocationCache = { position, timestamp: Date.now() }
+    return position
+  })()
+  try {
+    return await nativeLocationRequest
+  } finally {
+    nativeLocationRequest = null
+  }
 }
 
 function findClosestIdx(times, target) {

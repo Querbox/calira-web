@@ -34,7 +34,9 @@ npm run cap:open:ios
 - Im Browser bleibt Caliras Datenspeicherung lokal wie bisher.
 - In der iOS-App werden die Tagebuchdaten über Capacitor Preferences gespeichert und beim Start vor dem Anzeigen der Oberfläche geladen.
 - Die iOS-App enthält keine Web-App-Installationshinweise und registriert keinen PWA-Service-Worker.
-- Web-Push-/Browser-Benachrichtigungen sind in der iOS-Hülle noch nicht aktiviert.
+- iOS-Erinnerungen nutzen lokale Systembenachrichtigungen. Check-in-Erinnerungen werden für die nächsten 20 Tage auf dem Gerät geplant und funktionieren auch bei geschlossener App.
+- Wetter-, Risiko- und Schub-Hinweise werden nur neu berechnet, während Calira geöffnet ist. Ohne Server kann iOS solche dynamischen Hinweise nicht zuverlässig im Hintergrund berechnen.
+- Die Standortfreigabe wird beim ersten Wetterabruf einmal über iOS angefragt. Calira fragt danach den Berechtigungsstatus ab und fordert die Erlaubnis nicht erneut an; wenn du sie ablehnst, bleibt Wetter ohne Standort verfügbar.
 - Zum Übertragen vorhandener Daten aus Safari den JSON-Export der Web-App verwenden und ihn in der iOS-App importieren.
 - App-Symbole und Startbildschirmgrafiken liegen in `assets/`; nach Änderungen dort `npm run assets:ios` und anschließend `npm run cap:sync:ios` ausführen.
 

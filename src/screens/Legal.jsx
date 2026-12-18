@@ -167,6 +167,7 @@ export default function Legal({ section = 'imprint', onClose }) {
               <li>
                 Calira fragt deinen <em>ungefähren Standort</em> ab
                 (Geolocation-API — du musst explizit zustimmen).
+                In der iOS-App fragt Calira beim ersten Wetterabruf; iOS merkt sich deine Auswahl.
               </li>
               <li>
                 Die Koordinaten (Breitengrad/Längengrad) werden an{' '}
@@ -212,8 +213,10 @@ export default function Legal({ section = 'imprint', onClose }) {
             <div className="legal__data-row-title">Benachrichtigungen (optional)</div>
             <p>
               In der Web-Version kannst du Browser-Benachrichtigungen aktivieren. Sie werden lokal aus
-              der geöffneten Web-App ausgelöst; Calira hat keinen Push-Server. Native iOS-Erinnerungen
-              sind derzeit noch nicht verfügbar.
+              der geöffneten Web-App ausgelöst; Calira hat keinen Push-Server. In der iOS-App können
+              lokale Check-in-Erinnerungen für die nächsten 20 Tage geplant werden und auch bei
+              geschlossener App erscheinen. Wetter- und Risiko-Hinweise werden nur bei geöffneter App
+              neu berechnet.
             </p>
           </div>
 

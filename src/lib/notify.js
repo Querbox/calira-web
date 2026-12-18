@@ -1,10 +1,15 @@
 import { Capacitor } from '@capacitor/core'
+import { LocalNotifications } from '@capacitor/local-notifications'
 import { dayKeyOf, todayKey } from './storage'
 import { computeHourlyRisk, combineWithWeather } from './prediction'
 import { TIME_SLOTS } from './pain'
 
 const PREFS_KEY = 'calira:notify:prefs'
 const STATE_KEY = 'calira:notify:state'
+const NATIVE_SLOT_ID_BASE = 60000
+const NATIVE_SLOT_DAYS = 20
+let nativePermission = null
+let nativeSyncQueue = Promise.resolve()
 
 export const DEFAULT_PREFS = {
   enabled: false,
@@ -41,7 +46,10 @@ function setState(patch) {
 }
 
 export function permissionStatus() {
-  if (Capacitor.isNativePlatform()) return 'unsupported'
+  if (Capacitor.isNativePlatform()) {
+    if (nativePermission) return nativePermission
+    try { return localStorage.getItem('calira:notify:permission') || 'default' } catch { return 'default' }
+  }
   if (typeof Notification === 'undefined') return 'unsupported'
   return Notification.permission // 'granted' | 'denied' | 'default'
 }
@@ -62,6 +70,20 @@ export function isIOS() {
 }
 
 export async function requestPermission() {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const current = await LocalNotifications.checkPermissions()
+      const result = current.display === 'prompt' || current.display === 'prompt-with-rationale'
+        ? await LocalNotifications.requestPermissions()
+        : current
+      nativePermission = result.display
+      try { localStorage.setItem('calira:notify:permission', result.display) } catch { /* In-memory permission state is enough for this session. */ }
+      return result.display
+    } catch {
+      nativePermission = 'denied'
+      return 'denied'
+    }
+  }
   if (typeof Notification === 'undefined') return 'unsupported'
   try {
     const res = await Notification.requestPermission()
@@ -71,8 +93,91 @@ export async function requestPermission() {
   }
 }
 
+export async function refreshPermissionStatus() {
+  if (!Capacitor.isNativePlatform()) return permissionStatus()
+  try {
+    const result = await LocalNotifications.checkPermissions()
+    nativePermission = result.display
+    try { localStorage.setItem('calira:notify:permission', result.display) } catch { /* Keep the native result in memory. */ }
+    return result.display
+  } catch {
+    nativePermission = 'denied'
+    return 'denied'
+  }
+}
+
+function nativeNotificationId(tag) {
+  let hash = 0
+  for (let i = 0; i < tag.length; i++) hash = (hash * 31 + tag.charCodeAt(i)) | 0
+  return 900000 + (Math.abs(hash) % 90000)
+}
+
+async function cancelNativeIds(ids) {
+  if (!ids.length) return
+  await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) })
+}
+
+/** Schedule daily check-in reminders on iOS so they work while Calira is closed. */
+async function applyNativeNotificationSchedule(data, prefs) {
+  const pending = await LocalNotifications.getPending().catch(() => ({ notifications: [] }))
+  const currentSlotIds = pending.notifications
+    .map((item) => item.id)
+    .filter((id) => id >= NATIVE_SLOT_ID_BASE && id < NATIVE_SLOT_ID_BASE + NATIVE_SLOT_DAYS * 3)
+  await cancelNativeIds(currentSlotIds).catch(() => {})
+
+  if (!prefs.enabled || !prefs.slotReminders || permissionStatus() !== 'granted') return 0
+
+  const slots = ['morning', 'midday', 'evening']
+  const labels = { morning: 'Morgens', midday: 'Mittags', evening: 'Abends' }
+  const notifications = []
+  const now = new Date()
+  for (let dayOffset = 0; dayOffset < NATIVE_SLOT_DAYS; dayOffset++) {
+    for (let slotIndex = 0; slotIndex < slots.length; slotIndex++) {
+      const slot = slots[slotIndex]
+      const hour = prefs.slotTimes[slot] ?? DEFAULT_PREFS.slotTimes[slot]
+      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hour, 0, 0, 0)
+      if (at <= now || inQuietHours(at, prefs)) continue
+      const key = dayKeyOf(at.getTime())
+      const done = data.checkIns.some((item) => dayKeyOf(item.timestamp) === key && item.timeSlot === slot)
+      if (done) continue
+      notifications.push({
+        id: NATIVE_SLOT_ID_BASE + dayOffset * slots.length + slotIndex,
+        title: `Calira · ${labels[slot]}`,
+        body: 'Kurzer Moment für dich — wie fühlst du dich gerade?',
+        schedule: { at },
+        extra: { slot, date: key },
+      })
+    }
+  }
+  if (!notifications.length) return 0
+  const result = await LocalNotifications.schedule({ notifications })
+  return result.notifications.length
+}
+
+export function syncNativeNotifications(data, prefs = getPrefs()) {
+  if (!Capacitor.isNativePlatform()) return Promise.resolve(0)
+  const dataSnapshot = data
+  const prefsSnapshot = { ...prefs, slotTimes: { ...prefs.slotTimes } }
+  nativeSyncQueue = nativeSyncQueue
+    .catch(() => {})
+    .then(() => applyNativeNotificationSchedule(dataSnapshot, prefsSnapshot))
+  return nativeSyncQueue
+}
+
 async function showSystemNotification(title, body, tag, data = {}) {
   if (permissionStatus() !== 'granted') return false
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const id = nativeNotificationId(tag)
+      await cancelNativeIds([id]).catch(() => {})
+      await LocalNotifications.schedule({
+        notifications: [{ id, title, body, schedule: { at: new Date(Date.now() + 1000) }, extra: data }],
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
   const opts = {
     body,
     tag,

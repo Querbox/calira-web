@@ -5,7 +5,7 @@ import { Share } from '@capacitor/share'
 import { useData, actions } from '../lib/store'
 import Icon from '../components/Icon'
 import PrintReport from '../components/PrintReport'
-import { getPrefs, setPrefs, permissionStatus, requestPermission, fireTest, diagnose, triggerNow, isStandalone, isIOS } from '../lib/notify'
+import { getPrefs, setPrefs, permissionStatus, requestPermission, refreshPermissionStatus, syncNativeNotifications, fireTest, diagnose, triggerNow, isStandalone, isIOS } from '../lib/notify'
 import { fetchDayPressure } from '../lib/weather'
 import { todayKey } from '../lib/storage'
 
@@ -367,15 +367,80 @@ function ReachExplainer() {
 
 function NotificationsCard() {
   if (Capacitor.isNativePlatform()) {
-    return (
-      <SettingsCard icon="spark" title="Benachrichtigungen" meta="noch nicht verfügbar">
-        <p className="settings-row__hint">
-          iOS-Erinnerungen werden noch ergänzt. Die Web-Version kann Benachrichtigungen anbieten, wenn sie geöffnet ist.
-        </p>
-      </SettingsCard>
-    )
+    return <NativeNotificationsCard />
   }
   return <WebNotificationsCard />
+}
+
+function NativeNotificationsCard() {
+  const data = useData()
+  const [prefs, setPrefsState] = useState(getPrefs())
+  const [perm, setPerm] = useState(permissionStatus())
+  const [feedback, setFeedback] = useState('')
+
+  useEffect(() => {
+    let active = true
+    refreshPermissionStatus().then((status) => { if (active) setPerm(status) })
+    return () => { active = false }
+  }, [])
+
+  async function enable() {
+    const status = await requestPermission()
+    setPerm(status)
+    if (status !== 'granted') return
+    const next = setPrefs({ enabled: true })
+    setPrefsState(next)
+    await syncNativeNotifications(data, next)
+  }
+
+  async function update(patch) {
+    const next = setPrefs(patch)
+    setPrefsState(next)
+    await syncNativeNotifications(data, next)
+  }
+
+  async function test() {
+    const ok = await fireTest()
+    setFeedback(ok ? 'Test-Erinnerung ist geplant.' : 'Konnte nicht geplant werden.')
+  }
+
+  const enabled = prefs.enabled && perm === 'granted'
+  const meta = perm === 'denied' ? 'in iOS blockiert' : enabled ? 'aktiv' : 'aus'
+
+  return (
+    <SettingsCard icon="spark" title="Benachrichtigungen" meta={meta}>
+      {perm === 'denied' && (
+        <p className="settings-row__hint">Calira darf keine Hinweise senden. Du kannst sie in den iPhone-Einstellungen unter Mitteilungen → Calira erlauben.</p>
+      )}
+      {!enabled && perm !== 'denied' && (
+        <>
+          <p className="settings-row__hint">Lokale Check-in-Erinnerungen funktionieren auch, wenn Calira geschlossen ist. iOS fragt nur einmal nach der Erlaubnis.</p>
+          <button className="btn btn-accent btn-block" style={{ marginTop: 12 }} onClick={enable}>
+            <Icon name="spark" size={15} /> Erinnerungen aktivieren
+          </button>
+        </>
+      )}
+      {enabled && (
+        <>
+          <label className="notify-row">
+            <input type="checkbox" checked={!!prefs.slotReminders} onChange={(e) => update({ slotReminders: e.target.checked })} />
+            <div>
+              <div className="notify-row__label">Check-in-Erinnerungen</div>
+              <div className="notify-row__desc">Täglich um 08:00, 13:00 und 20:00 Uhr, sofern für den Zeitraum noch kein Check-in vorliegt.</div>
+            </div>
+          </label>
+          <p className="settings-row__hint" style={{ marginTop: 12 }}>
+            Wetter- und Risiko-Hinweise werden aktualisiert, wenn du Calira öffnest. Sie können ohne Server nicht zuverlässig im Hintergrund berechnet werden.
+          </p>
+          <div className="settings-grid-2" style={{ marginTop: 14 }}>
+            <button className="btn btn-soft" onClick={test}><Icon name="spark" size={14} /> Test-Hinweis</button>
+            <button className="btn btn-text" onClick={() => update({ enabled: false })}>Deaktivieren</button>
+          </div>
+          {feedback && <p className="settings-row__hint" role="status">{feedback}</p>}
+        </>
+      )}
+    </SettingsCard>
+  )
 }
 
 function WebNotificationsCard() {

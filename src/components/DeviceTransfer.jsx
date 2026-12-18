@@ -73,6 +73,7 @@ export default function DeviceTransfer() {
   const [phase, setPhase] = useState('idle')
   const [qr, setQr] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [manualSignal, setManualSignal] = useState('')
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(null)
   const pcRef = useRef(null)
@@ -186,6 +187,7 @@ export default function DeviceTransfer() {
     setPhase('idle')
     setQr('')
     setScanning(false)
+    setManualSignal('')
     setPending(null)
     setMessage('')
     partsRef.current = []
@@ -205,8 +207,19 @@ export default function DeviceTransfer() {
       {message && <p className="device-transfer__message" role="status">{message}</p>}
       {qr && <QR value={qr} label="Einmaliger Calira-Kopplungscode" />}
       {phase === 'offer' && <button className="btn btn-soft btn-block" onClick={() => { setScanning(true); setMessage('Scanne jetzt den Antwort-Code auf deinem Handy.') }}>Antwort-Code scannen</button>}
+      {phase === 'answer' && <button className="btn btn-soft btn-block" onClick={async () => {
+        try { await navigator.clipboard.writeText(qr); setMessage('Antwort-Code kopiert. Du kannst ihn am Desktop einfügen.') }
+        catch { setMessage('Kopieren nicht möglich. Scanne den Code mit der Desktop-Kamera.') }
+      }}>Antwort-Code kopieren</button>}
       {phase === 'answer' && <p className="device-transfer__hint">Lass den Code sichtbar, bis die Übertragung abgeschlossen ist.</p>}
-      {scanning && <QRScanner onScan={phase === 'offer' ? acceptPhoneCode : scanDesktopCode} onCancel={() => setScanning(false)} />}
+      {scanning && <>
+        <QRScanner onScan={phase === 'offer' ? acceptPhoneCode : scanDesktopCode} onCancel={() => setScanning(false)} />
+        <details className="device-transfer__manual">
+          <summary>Code manuell einfügen</summary>
+          <textarea className="input" rows={3} value={manualSignal} onChange={(event) => setManualSignal(event.target.value)} placeholder="Kopplungscode hier einfügen" />
+          <button className="btn btn-soft btn-block" disabled={!manualSignal.trim()} onClick={() => (phase === 'offer' ? acceptPhoneCode(manualSignal) : scanDesktopCode(manualSignal))}>Code übernehmen</button>
+        </details>
+      </>}
       {pending && <div className="device-transfer__confirm">
         <strong>{pending.name ? `Daten von ${pending.name}` : 'Daten vom Handy'}</strong>
         <span>{pending.checkIns?.length || 0} Check-ins · {pending.medications?.length || 0} Medikamente · {pending.supplements?.length || 0} Supplements · {pending.flares?.length || 0} Schübe</span>

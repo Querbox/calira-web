@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import Icon from './Icon'
 
 const DISMISS_KEY = 'calira:install:dismissed'
@@ -20,11 +21,6 @@ function isIOSSafari() {
   return iOS && safari
 }
 
-function isAndroidChrome() {
-  const ua = window.navigator.userAgent
-  return /Android/.test(ua) && /Chrome/.test(ua)
-}
-
 function dismissedRecently() {
   try {
     const t = Number(localStorage.getItem(DISMISS_KEY) || 0)
@@ -38,6 +34,7 @@ export default function InstallPrompt() {
   const [showIOSHelp, setShowIOSHelp] = useState(false)
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return undefined
     function onPrompt(e) {
       e.preventDefault()
       setDeferred(e)
@@ -72,7 +69,7 @@ export default function InstallPrompt() {
   }, [deferred])
 
   function dismiss() {
-    try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch {}
+    try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch { /* Keep dismissal best-effort. */ }
     setShow(false)
     setShowIOSHelp(false)
   }
@@ -93,7 +90,7 @@ export default function InstallPrompt() {
     setShowIOSHelp(true)
   }
 
-  if (!show) return null
+  if (Capacitor.isNativePlatform() || !show) return null
 
   return (
     <>

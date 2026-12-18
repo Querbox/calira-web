@@ -4,14 +4,20 @@ import './index.css'
 import './app.css'
 import './print.css'
 import App from './App.jsx'
+import { Capacitor } from '@capacitor/core'
+import { initializeData } from './lib/store'
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById('root'))
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+initializeData().then(() => {
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})
+
+if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)

@@ -12,7 +12,7 @@ export async function fetchWeather() {
   try {
     const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null')
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached
-  } catch {}
+  } catch { /* Weather caching is optional. */ }
 
   const pos = await getPosition().catch(() => null)
   if (!pos) return null
@@ -50,7 +50,7 @@ export async function fetchWeather() {
       lat: latitude,
       lon: longitude,
     }
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(result)) } catch {}
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(result)) } catch { /* Continue without a cache. */ }
     return result
   } catch {
     return null
@@ -104,7 +104,7 @@ export async function fetchDayPressure(dateKey) {
   try {
     const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null')
     if (cached && Date.now() - cached.cachedAt < DAY_TTL) return cached
-  } catch {}
+  } catch { /* Weather caching is optional. */ }
 
   const pos = await getPosition().catch(() => null)
   if (!pos) return null
@@ -130,7 +130,7 @@ export async function fetchDayPressure(dateKey) {
     // fill leading/trailing nulls by nearest neighbor
     fillNearest(pressure)
     const result = { dateKey, pressure, weatherCode, cachedAt: Date.now() }
-    try { sessionStorage.setItem(cacheKey, JSON.stringify(result)) } catch {}
+    try { sessionStorage.setItem(cacheKey, JSON.stringify(result)) } catch { /* Continue without a cache. */ }
     return result
   } catch {
     return null

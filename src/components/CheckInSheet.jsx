@@ -17,7 +17,7 @@ const TRIGGERS = [
 export default function CheckInSheet({ defaultSlot, existing, onClose }) {
   const isEdit = !!existing
   const [step, setStep] = useState(0)
-  const [timestamp, setTimestamp] = useState(existing?.timestamp ?? Date.now())
+  const [timestamp, setTimestamp] = useState(() => existing?.timestamp ?? getDefaultCheckInTime(defaultSlot))
   const [painLevel, setPainLevel] = useState(existing?.painLevel ?? 3)
   // Multi-select: arrays
   const [types, setTypes] = useState(() => {
@@ -38,7 +38,7 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
   const [neck, setNeck] = useState(existing?.neckTension ?? 3)
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [weather, setWeather] = useState(existing?.weather ?? null)
-  const [weatherLoading, setWeatherLoading] = useState(false)
+  const [weatherLoading, setWeatherLoading] = useState(() => !existing && !existing?.weather)
 
   const autoSlot = slotForTimestamp(timestamp)
   const currentSlotMeta = slotMeta(autoSlot)
@@ -50,12 +50,11 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
   useEffect(() => {
     if (isEdit || weather) return
     let cancelled = false
-    setWeatherLoading(true)
     fetchWeather().then((w) => {
       if (!cancelled && w) setWeather(w)
     }).finally(() => { if (!cancelled) setWeatherLoading(false) })
     return () => { cancelled = true }
-  }, [])
+  }, [isEdit, weather])
 
   useDragDownToDismiss(sheetRef, {
     onDrag: (dy) => { if (sheetRef.current) sheetRef.current.style.transform = `translateY(${dy}px)` },
@@ -324,6 +323,14 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
       </div>
     </div>
   )
+}
+
+function getDefaultCheckInTime(slot) {
+  const now = new Date()
+  if (!slot || slotForTimestamp(now.getTime()) === slot) return now.getTime()
+  const defaultHours = { morning: 8, midday: 13, evening: 20 }
+  now.setHours(defaultHours[slot] ?? now.getHours(), 0, 0, 0)
+  return now.getTime()
 }
 
 function SliderField({ label, value, onChange }) {

@@ -12,7 +12,7 @@ export default function MedicationSheet({ existing, onClose }) {
   const [name, setName] = useState(existing?.medicationName || '')
   const [dosage, setDosage] = useState(existing?.dosage || '1 Tablette')
   const [effect, setEffect] = useState(existing?.perceivedEffect || 'zu früh')
-  const [timestamp, setTimestamp] = useState(existing?.timestamp ?? Date.now())
+  const [timestamp, setTimestamp] = useState(() => existing?.timestamp ?? Date.now())
   const sheetRef = useRef(null)
 
   useDragDownToDismiss(sheetRef, {

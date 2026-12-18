@@ -1,8 +1,21 @@
-import { useEffect, useState, useCallback } from 'react'
-import { loadData, saveData, uid } from './storage'
+import { useEffect, useState } from 'react'
+import { emptyData, loadData, saveData, uid } from './storage'
 
-let _state = loadData()
+let _state = emptyData()
 const listeners = new Set()
+let initialized = false
+
+export async function initializeData() {
+  if (initialized) return _state
+  try {
+    _state = await loadData()
+  } catch {
+    _state = emptyData()
+  }
+  initialized = true
+  listeners.forEach((listener) => listener(_state))
+  return _state
+}
 
 function set(updater) {
   _state = typeof updater === 'function' ? updater(_state) : updater
@@ -158,7 +171,7 @@ export const actions = {
         const regs = await navigator.serviceWorker.getRegistrations()
         await Promise.all(regs.map((r) => r.unregister()))
       }
-    } catch (_) { /* swallow — we still reload */ }
+    } catch { /* We still reload if cache cleanup is unavailable. */ }
     // Bypass any HTTP cache on the navigation request itself
     window.location.reload()
   },

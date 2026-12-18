@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { dayKeyOf, todayKey } from './storage'
 import { computeHourlyRisk, combineWithWeather } from './prediction'
 import { TIME_SLOTS } from './pain'
@@ -40,12 +41,14 @@ function setState(patch) {
 }
 
 export function permissionStatus() {
+  if (Capacitor.isNativePlatform()) return 'unsupported'
   if (typeof Notification === 'undefined') return 'unsupported'
   return Notification.permission // 'granted' | 'denied' | 'default'
 }
 
 /** True when the app runs as an installed PWA (home-screen icon, no browser chrome). */
 export function isStandalone() {
+  if (Capacitor.isNativePlatform()) return true
   if (typeof window === 'undefined') return false
   if (window.matchMedia?.('(display-mode: standalone)').matches) return true
   if (window.navigator.standalone === true) return true // iOS Safari
@@ -242,9 +245,9 @@ export async function fireTest() {
  * Diagnose the notification system. Returns a list of per-category status
  * objects so the user can see WHY nothing fires (waiting for what).
  */
-export function diagnose({ data, dayPressure, now = new Date() }) {
-  const prefs = getPrefs()
-  const perm = permissionStatus()
+export function diagnose({ data, dayPressure, now = new Date(), prefs: suppliedPrefs, permission: suppliedPermission }) {
+  const prefs = suppliedPrefs || getPrefs()
+  const perm = suppliedPermission || permissionStatus()
   const quiet = inQuietHours(now, prefs)
   const state = getState()
   const fired = state.fired || {}
@@ -316,7 +319,7 @@ export function diagnose({ data, dayPressure, now = new Date() }) {
 
   // Risk
   if (prefs.riskAlert) {
-    let detail = 'kein Risiko-Peak in der nächsten Stunde'
+    let detail
     let armed = false
     const base = computeHourlyRisk(data.checkIns, key, now)
     const series = dayPressure?.pressure

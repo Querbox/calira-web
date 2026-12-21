@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:capacitor": "vite build --base=./",
     "lint": "eslint .",
+    "test": "node --test",
     "preview": "vite preview",
     "assets:ios": "capacitor-assets generate --ios --iconBackgroundColor '#f6f0e3' --iconBackgroundColorDark '#14110f' --splashBackgroundColor '#f6f0e3' --splashBackgroundColorDark '#14110f'",
     "cap:add:ios": "npm run build:capacitor && cap add ios && npm run assets:ios && cap sync ios",

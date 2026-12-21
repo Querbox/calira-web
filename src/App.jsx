@@ -9,6 +9,7 @@ import UpdateBanner from './components/UpdateBanner'
 import InstallPrompt from './components/InstallPrompt'
 import LegalFooter from './components/LegalFooter'
 import Legal from './screens/Legal'
+import StorageWarning from './components/StorageWarning'
 import { usePager } from './lib/usePager'
 import { useNotifications } from './hooks/useNotifications'
 
@@ -87,6 +88,7 @@ export default function App() {
     <div className="app">
       <UpdateBanner />
       <InstallPrompt />
+      <StorageWarning />
       <header className="desktop-brand" aria-label="Calira">
         <span className="desktop-brand__mark">c</span>
         <span>Calira</span>

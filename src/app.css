@@ -9,6 +9,18 @@
   touch-action: pan-y;
 }
 
+.storage-warning {
+  margin: 12px 20px 0;
+  padding: 14px 16px;
+  border: 1px solid #c78542;
+  border-radius: 14px;
+  color: var(--ink, #201b16);
+  background: #fff3df;
+  font: 14px/1.45 var(--sans, system-ui, sans-serif);
+}
+.storage-warning strong { display: block; margin-bottom: 4px; }
+.storage-warning p { margin: 4px 0 0; }
+
 .app__pages {
   position: relative;
   flex: 1;

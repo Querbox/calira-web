@@ -25,7 +25,6 @@ function QR({ value, label }) {
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    setError('')
     QRCode.toCanvas(ref.current, value, { errorCorrectionLevel: 'L', margin: 2, width: 300, color: { dark: '#201b16', light: '#ffffff' } })
       .catch(() => { if (active) setError('Der Code ist zu groß. Bitte versuche es erneut.') })
     return () => { active = false }
@@ -205,7 +204,7 @@ export default function DeviceTransfer() {
         <button className="btn btn-soft" onClick={() => { setScanning(true); setMessage('Scanne den QR-Code am Desktop.') }}><Icon name="spark" size={15} /> Handy verbinden</button>
       </div>}
       {message && <p className="device-transfer__message" role="status">{message}</p>}
-      {qr && <QR value={qr} label="Einmaliger Calira-Kopplungscode" />}
+      {qr && <QR key={qr} value={qr} label="Einmaliger Calira-Kopplungscode" />}
       {phase === 'offer' && <button className="btn btn-soft btn-block" onClick={() => { setScanning(true); setMessage('Scanne jetzt den Antwort-Code auf deinem Handy.') }}>Antwort-Code scannen</button>}
       {phase === 'answer' && <button className="btn btn-soft btn-block" onClick={async () => {
         try { await navigator.clipboard.writeText(qr); setMessage('Antwort-Code kopiert. Du kannst ihn am Desktop einfügen.') }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { emptyData, loadData, saveData, uid } from './storage'
+import { emptyData, loadData, saveData, uid, getStorageIssue, setStorageIssue, subscribeStorageIssue } from './storage.js'
 
 let _state = emptyData()
 const listeners = new Set()
@@ -17,10 +17,15 @@ export async function initializeData() {
   return _state
 }
 
-function set(updater) {
+function set(updater, { allowOverwriteCorrupt = false } = {}) {
   _state = typeof updater === 'function' ? updater(_state) : updater
-  saveData(_state)
   listeners.forEach((l) => l(_state))
+  saveData(_state, { allowOverwriteCorrupt }).catch((error) => {
+    setStorageIssue({
+      kind: 'write',
+      message: error.message || 'Calira konnte deine Änderung nicht dauerhaft speichern.',
+    })
+  })
 }
 
 export function useData() {
@@ -31,6 +36,12 @@ export function useData() {
     return () => listeners.delete(l)
   }, [])
   return state
+}
+
+export function useStorageIssue() {
+  const [issue, setIssue] = useState(getStorageIssue())
+  useEffect(() => subscribeStorageIssue(setIssue), [])
+  return issue
 }
 
 export const actions = {
@@ -96,7 +107,7 @@ export const actions = {
     }))
   },
   reset() {
-    set((s) => ({ checkIns: [], medications: [], supplements: [], flares: [], notes: {}, name: s.name }))
+    set((s) => ({ checkIns: [], medications: [], supplements: [], flares: [], notes: {}, name: s.name }), { allowOverwriteCorrupt: true })
   },
   setName(name) {
     set((s) => ({ ...s, name: (name || '').trim() }))
@@ -131,7 +142,13 @@ export const actions = {
       if (merge) {
         const dedupe = (a, b) => {
           const ids = new Set(a.map((x) => x.id))
-          return [...a, ...b.filter((x) => x && !ids.has(x.id))]
+          const additions = []
+          for (const item of b) {
+            if (!item || ids.has(item.id)) continue
+            ids.add(item.id)
+            additions.push(item)
+          }
+          return [...a, ...additions]
         }
         return {
           ...s,
@@ -151,7 +168,7 @@ export const actions = {
         notes: json.notes && typeof json.notes === 'object' ? json.notes : {},
         name: typeof json.name === 'string' ? json.name : s.name,
       }
-    })
+    }, { allowOverwriteCorrupt: true })
     return {
       checkIns: ck?.length || 0,
       medications: md?.length || 0,

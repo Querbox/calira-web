@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { useData, actions } from '../lib/store'
 import Icon from '../components/Icon'
 import PrintReport from '../components/PrintReport'
-import DeviceTransfer from '../components/DeviceTransfer'
+const DeviceTransfer = lazy(() => import('../components/DeviceTransfer.jsx'))
 import { getPrefs, setPrefs, permissionStatus, requestPermission, refreshPermissionStatus, syncNativeNotifications, fireTest, diagnose, triggerNow, isStandalone, isIOS } from '../lib/notify'
 import { fetchDayPressure, hasSavedLocation, clearSavedLocation } from '../lib/weather'
 import { todayKey } from '../lib/storage'
@@ -108,7 +108,9 @@ export default function Settings() {
       {/* ───────────────── Benachrichtigungen ───────────────── */}
       <NotificationsCard />
 
-      <DeviceTransfer />
+      <Suspense fallback={<p className="settings-row__hint">Übertragung wird geladen …</p>}>
+        <DeviceTransfer />
+      </Suspense>
 
       <SettingsCard icon="cloud" title="Standort & Wetter">
         <p className="settings-row__hint">

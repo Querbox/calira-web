@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import QRCode from 'qrcode'
-import { BrowserQRCodeReader } from '@zxing/browser'
 import { actions, useData } from '../lib/store'
 import Icon from './Icon'
 
@@ -25,7 +23,7 @@ function QR({ value, label }) {
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    QRCode.toCanvas(ref.current, value, { errorCorrectionLevel: 'L', margin: 2, width: 300, color: { dark: '#201b16', light: '#ffffff' } })
+    import('qrcode').then(({ default: QRCode }) => QRCode.toCanvas(ref.current, value, { errorCorrectionLevel: 'L', margin: 2, width: 300, color: { dark: '#201b16', light: '#ffffff' } }))
       .catch(() => { if (active) setError('Der Code ist zu groß. Bitte versuche es erneut.') })
     return () => { active = false }
   }, [value])
@@ -41,14 +39,17 @@ function QRScanner({ onScan, onCancel }) {
   useEffect(() => { onScanRef.current = onScan }, [onScan])
   useEffect(() => {
     let active = true
-    const reader = new BrowserQRCodeReader()
     let controls
-    reader.decodeFromVideoDevice(undefined, video.current, (result, scanError, control) => {
-      controls = control
-      if (!active || !result) return
-      active = false
-      controls?.stop()
-      onScanRef.current(result.getText())
+    import('@zxing/browser').then(({ BrowserQRCodeReader }) => {
+      if (!active) return
+      const reader = new BrowserQRCodeReader()
+      return reader.decodeFromVideoDevice(undefined, video.current, (result, scanError, control) => {
+        controls = control
+        if (!active || !result) return
+        active = false
+        controls?.stop()
+        onScanRef.current(result.getText())
+      })
     }).catch(() => { if (active) setError('Kamera nicht verfügbar. Erlaube den Kamerazugriff oder öffne Calira über eine sichere HTTPS-Verbindung.') })
     return () => { active = false; controls?.stop() }
   }, [])

@@ -32,6 +32,14 @@
 .month-compare__cell span { font: 12px var(--sans); color: var(--ink-soft); }
 .month-compare__cell strong { font: 28px var(--serif); color: var(--ink); }
 .month-compare__cell small { font: 11px var(--sans); color: var(--ink-faint); }
+.week-progress { display: grid; gap: 14px; }
+.week-progress > div:first-child { display: grid; gap: 3px; }
+.week-progress strong { font: 23px var(--serif); color: var(--ink); }
+.week-progress small { font: 12px var(--sans); color: var(--ink-faint); }
+.week-progress__days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+.week-progress__days span { display: grid; justify-items: center; gap: 5px; }
+.week-progress__days b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--bg-soft); font: 13px var(--sans); color: var(--ink-soft); }
+.week-progress__days .is-logged b { background: var(--clay); color: white; }
 
 .app__pages {
   position: relative;

@@ -45,6 +45,8 @@ export default function PrintReport({ data, onClose }) {
   const medCounts = new Map()
   meds.forEach((m) => { medCounts.set(m.medicationName, (medCounts.get(m.medicationName) || 0) + 1) })
   const medList = Array.from(medCounts.entries()).sort((a, b) => b[1] - a[1])
+  const locations = new Map()
+  data.checkIns.filter((c) => c.headLocation).forEach((c) => locations.set(c.headLocation, (locations.get(c.headLocation) || 0) + 1))
 
   const dateRange = `${days[0].date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} – ${days[days.length - 1].date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`
 
@@ -150,6 +152,7 @@ export default function PrintReport({ data, onClose }) {
 
       {/* ── Two-column: Meds + Triggers ── */}
       <div className="pr__two-col">
+        {locations.size > 0 && <div className="pr__col"><div className="pr__section-title">Schmerzbereich</div><p>{Array.from(locations.entries()).sort((a, b) => b[1] - a[1]).map(([location, count]) => `${location} (${count}×)`).join(' · ')}</p></div>}
         {medList.length > 0 && (
           <div className="pr__col">
             <div className="pr__section-title">Medikamenten-Übersicht</div>
@@ -186,6 +189,8 @@ export default function PrintReport({ data, onClose }) {
           </div>
         )}
       </div>
+
+      {(data.supplements || []).length > 0 && <div className="pr__section"><div className="pr__section-title">Erfasste Supplements</div><p>{[...new Set(data.supplements.map((item) => item.name).filter(Boolean))].join(' · ')}</p></div>}
 
       <footer className="pr__footer">
         <div className="pr__footer-line" />

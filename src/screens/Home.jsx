@@ -154,6 +154,8 @@ export default function Home() {
       {/* ─── HERO: Forecast (Kopfschmerz-Wahrscheinlichkeit) ─── */}
       <ForecastHero forecast={forecast} />
 
+      <WeekProgress checkIns={data.checkIns} />
+
       {/* ─── Drei Momente ─── */}
       <div className="section__head section__head--tight">
         <div className="section__title">Drei Momente</div>
@@ -352,6 +354,22 @@ export default function Home() {
       )}
     </>
   )
+}
+
+function WeekProgress({ checkIns }) {
+  const today = new Date()
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() - (6 - index))
+    const key = dayKeyOf(date.getTime())
+    return { date, logged: checkIns.some((entry) => dayKeyOf(entry.timestamp) === key) }
+  })
+  const count = days.filter((day) => day.logged).length
+  const best = count >= 7 ? 'Eine ganze Woche festgehalten' : count >= 5 ? 'Tolle Wochenroutine' : count >= 3 ? 'Du bist dran geblieben' : 'Jeder Eintrag hilft'
+  return <section className="week-progress card" aria-label="Deine Woche">
+    <div><span className="section__title">Deine Woche</span><strong>{count} von 7 Tagen</strong><small>{best}</small></div>
+    <div className="week-progress__days">{days.map(({ date, logged }, i) => <span className={logged ? 'is-logged' : ''} key={i}><small>{date.toLocaleDateString('de-DE', { weekday: 'short' })}</small><b>{logged ? '✓' : date.getDate()}</b></span>)}</div>
+  </section>
 }
 
 /* ─────────── Forecast Hero ─────────── */

@@ -40,6 +40,22 @@ export default function History() {
     return { tracked: withData.length, good, severe, medDays }
   }, [days])
 
+  const comparison = useMemo(() => {
+    const now = days[days.length - 1].date.getTime() + 86400000
+    const currentStart = now - 30 * 86400000
+    const previousStart = now - 60 * 86400000
+    const measure = (items) => {
+      const entries = items.filter((c) => c.timestamp >= currentStart && c.timestamp <= now)
+      const pain = entries.filter((c) => c.painLevel > 0)
+      return { attacks: pain.length, average: pain.length ? pain.reduce((sum, c) => sum + c.painLevel, 0) / pain.length : 0 }
+    }
+    const current = measure(data.checkIns)
+    const previousEntries = data.checkIns.filter((c) => c.timestamp >= previousStart && c.timestamp < currentStart)
+    const previousPain = previousEntries.filter((c) => c.painLevel > 0)
+    const previous = { attacks: previousPain.length, average: previousPain.length ? previousPain.reduce((sum, c) => sum + c.painLevel, 0) / previousPain.length : 0 }
+    return { current, previous }
+  }, [data.checkIns, days])
+
   const dayList = [...days].reverse().filter((d) => d.checkIns.length || d.meds.length || d.flares.length)
   const openDay = openDayKey ? days.find((d) => d.key === openDayKey) : null
   const triggers = topTriggers(data.flares, 30, data.checkIns)
@@ -60,6 +76,32 @@ export default function History() {
         <div className="stats__cell"><div className="stats__num">{summary.good}</div><div className="stats__label">Gute Tage</div></div>
         <div className="stats__cell"><div className="stats__num" style={{ color: summary.severe > 0 ? 'var(--pain-7)' : undefined }}>{summary.severe}</div><div className="stats__label">Schwere Tage</div></div>
         <div className="stats__cell"><div className="stats__num">{summary.medDays}</div><div className="stats__label">Mit Medis</div></div>
+      </div>
+
+      <div className="card">
+        <div className="section__head" style={{ padding: '0 0 10px' }}>
+          <div className="section__title">Kalender</div>
+          <div className="section__meta">letzte 30 Tage</div>
+        </div>
+        <div className="history-calendar" aria-label="Schmerzkalender">
+          {days.map((d) => (
+            <button key={d.key} className="history-calendar__day" onClick={() => setOpenDayKey(d.key)} style={{ background: d.max == null ? 'var(--bg-soft)' : painColor(d.max) }} aria-label={`${d.date.toLocaleDateString('de-DE')}: ${d.max ?? 'keine'} Schmerz`}>
+              <span>{d.date.getDate()}</span>
+            </button>
+          ))}
+        </div>
+        <div className="history-calendar__legend"><span><i style={{ background: 'var(--bg-soft)' }} />keine Daten</span><span><i style={{ background: 'var(--pain-3)' }} />leicht</span><span><i style={{ background: 'var(--pain-7)' }} />stark</span></div>
+      </div>
+
+      <div className="card">
+        <div className="section__head" style={{ padding: '0 0 10px' }}>
+          <div className="section__title">Monatsvergleich</div>
+          <div className="section__meta">gegen die 30 Tage davor</div>
+        </div>
+        <div className="month-compare">
+          <CompareCell label="Schmerztage" current={comparison.current.attacks} previous={comparison.previous.attacks} />
+          <CompareCell label="Ø Schmerz" current={comparison.current.average.toFixed(1)} previous={comparison.previous.average.toFixed(1)} />
+        </div>
       </div>
 
       <div className="card">
@@ -319,6 +361,11 @@ export function DayDetail({ day, data, onNavigate, onClose }) {
       </div>
     </div>
   )
+}
+
+function CompareCell({ label, current, previous }) {
+  const delta = Number(current) - Number(previous)
+  return <div className="month-compare__cell"><span>{label}</span><strong>{current}</strong><small>{delta === 0 ? 'gleich' : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(1)} zum vorherigen Zeitraum`}</small></div>
 }
 
 function CorBar({ label, avg, count, warn }) {

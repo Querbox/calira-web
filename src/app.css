@@ -21,6 +21,18 @@
 .storage-warning strong { display: block; margin-bottom: 4px; }
 .storage-warning p { margin: 4px 0 0; }
 
+.history-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+.history-calendar__day { aspect-ratio: 1; border: 0; border-radius: 9px; color: var(--ink); font: 12px var(--sans); cursor: pointer; }
+.history-calendar__day span { display: grid; place-items: center; height: 100%; }
+.history-calendar__legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; color: var(--ink-faint); font: 11px var(--sans); }
+.history-calendar__legend span { display: inline-flex; align-items: center; gap: 5px; }
+.history-calendar__legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.month-compare { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.month-compare__cell { padding: 14px; border-radius: 12px; background: var(--bg-soft); display: flex; flex-direction: column; gap: 4px; }
+.month-compare__cell span { font: 12px var(--sans); color: var(--ink-soft); }
+.month-compare__cell strong { font: 28px var(--serif); color: var(--ink); }
+.month-compare__cell small { font: 11px var(--sans); color: var(--ink-faint); }
+
 .app__pages {
   position: relative;
   flex: 1;

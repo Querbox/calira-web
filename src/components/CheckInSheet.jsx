@@ -13,6 +13,7 @@ const TRIGGERS = [
   'Wetter', 'Stress', 'Schlafmangel', 'Bildschirm', 'Hunger',
   'Hormonell', 'Lärm', 'Alkohol', 'Nacken', 'Dehydriert',
 ]
+const HEAD_LOCATIONS = ['links', 'rechts', 'beidseitig', 'Stirn', 'Hinterkopf', 'Nacken', 'überall']
 
 export default function CheckInSheet({ defaultSlot, existing, onClose }) {
   const isEdit = !!existing
@@ -25,6 +26,7 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
     if (existing?.dominantType) return [existing.dominantType]
     return []
   })
+  const [headLocation, setHeadLocation] = useState(existing?.headLocation ?? '')
   const [triggers, setTriggers] = useState(() => {
     if (existing?.triggers) return existing.triggers
     return []
@@ -82,6 +84,7 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
       painLevel,
       dominantType: types[0] || 'unclear', // backward compat
       dominantTypes: types,
+      headLocation,
       triggers,
       symptoms,
       stressLevel: stress,
@@ -193,6 +196,12 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
                   {t.label}
                 </button>
               ))}
+            <div className="field-label" style={{ marginTop: 18 }}>Wo sitzt der Schmerz? <span style={{ color: 'var(--ink-faint)', fontWeight: 450 }}>· optional</span></div>
+            <div className="chips">
+              {HEAD_LOCATIONS.map((location) => (
+                <button key={location} className={`chip ${headLocation === location ? 'is-active' : ''}`} onClick={() => setHeadLocation(location)}>{location}</button>
+              ))}
+            </div>
             </div>
           </div>
         )}

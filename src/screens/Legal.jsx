@@ -174,12 +174,13 @@ export default function Legal({ section = 'imprint', onClose }) {
               <li>
                 Die gerundeten Koordinaten (Breitengrad/Längengrad) werden an{' '}
                 <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a>{' '}
-                (Open-Meteo, Bremgarten BE, Schweiz) gesendet, um Druck-, Temperatur- und Wettercode-Werte
+                (OpenMeteo GmbH, Schweiz) gesendet, um Druck-, Temperatur- und Wettercode-Werte
                 abzurufen.
               </li>
               <li>
-                Open-Meteo erhebt nach eigenen Angaben <em>keine personenbezogenen Daten</em> dauerhaft;
-                es werden keine Cookies gesetzt und keine API-Keys benötigt.
+                Open-Meteo kann IP-Adressen und angefragte URLs protokollieren. Die Serverprotokolle
+                können geografische Koordinaten enthalten und werden laut Anbieter nach 90 Tagen gelöscht.
+                Die kostenlose API ist laut Nutzungsbedingungen ausschließlich für nichtkommerzielle Zwecke.
                 Siehe <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">open-meteo.com/en/terms</a>.
               </li>
               <li>
@@ -260,7 +261,7 @@ export default function Legal({ section = 'imprint', onClose }) {
           <p>
             Die Anwendung dient ausschließlich dazu, dir das Erfassen deiner eigenen Beobachtungen
             (Schmerz, Medikamente, Trigger, Wetter) zu erleichtern und dir Muster über die Zeit sichtbar zu
-            machen. Die in Calira berechneten Werte — wie etwa die <em>Kopfschmerz-Wahrscheinlichkeit</em> —
+            machen. Die in Calira berechneten Werte — wie etwa der <em>persönliche Verlaufshinweis</em> —
             sind <em>statistische Schätzungen aus deinen eigenen Daten</em>, keine medizinischen Prognosen.
           </p>
 

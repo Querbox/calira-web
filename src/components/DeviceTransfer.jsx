@@ -3,6 +3,8 @@ import { actions, useData } from '../lib/store'
 import Icon from './Icon'
 
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }]
+const MAX_TRANSFER_BYTES = 5 * 1024 * 1024
+const CHUNK_SIZE = 12000
 
 function waitForIce(pc) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve()
@@ -61,6 +63,7 @@ function QRScanner({ onScan, onCancel }) {
 }
 
 function parseSignal(text, expected) {
+  if (typeof text !== 'string' || text.length > 30000) throw new Error('Der Kopplungscode ist zu groß oder ungültig.')
   const parsed = JSON.parse(text)
   if (parsed?.calira !== 'pair-v1' || parsed.type !== expected || typeof parsed.sdp !== 'string') {
     throw new Error('Das ist kein gültiger Calira-Kopplungscode.')
@@ -76,6 +79,7 @@ export default function DeviceTransfer() {
   const [manualSignal, setManualSignal] = useState('')
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(null)
+  const [sendPending, setSendPending] = useState(false)
   const pcRef = useRef(null)
   const channelRef = useRef(null)
   const partsRef = useRef([])
@@ -93,11 +97,13 @@ export default function DeviceTransfer() {
     channel.onmessage = (event) => {
       try {
         const part = JSON.parse(event.data)
-        if (part.kind !== 'data' || !Number.isInteger(part.index) || !Number.isInteger(part.total) || part.total < 1 || part.total > 1000 || part.index < 0 || part.index >= part.total || typeof part.value !== 'string') return
+        if (part.kind !== 'data' || !Number.isInteger(part.index) || !Number.isInteger(part.total) || part.total < 1 || part.total > Math.ceil(MAX_TRANSFER_BYTES / CHUNK_SIZE) || part.index < 0 || part.index >= part.total || typeof part.value !== 'string' || part.value.length > CHUNK_SIZE) return
+        if (partsRef.current.reduce((sum, item) => sum + (item?.length || 0), 0) + part.value.length > MAX_TRANSFER_BYTES) throw new Error('Der Datentransfer überschreitet 5 MB.')
         partsRef.current[part.index] = part.value
         if (partsRef.current.filter(Boolean).length !== part.total) return
         const incoming = JSON.parse(partsRef.current.join(''))
         partsRef.current = []
+        if (!incoming || typeof incoming !== 'object' || !['checkIns', 'medications', 'supplements', 'flares'].some((key) => Array.isArray(incoming[key]))) throw new Error('Das Datenpaket ist ungültig.')
         setPending(incoming)
         setPhase('received')
         setMessage('Daten angekommen. Entscheide, wie du sie übernehmen möchtest.')
@@ -107,20 +113,23 @@ export default function DeviceTransfer() {
     }
     channel.onopen = () => {
       setPhase('connected')
-      setMessage('Verbunden. Die Daten werden direkt übertragen …')
-      if (sendData) {
-        const serialized = JSON.stringify(data)
-        const size = 12000
-        const total = Math.ceil(serialized.length / size)
-        for (let index = 0; index < total; index++) {
-          channel.send(JSON.stringify({ kind: 'data', index, total, value: serialized.slice(index * size, (index + 1) * size) }))
-        }
-        setMessage('Übertragung läuft. Lass beide Geräte geöffnet.')
-      }
+      setMessage(sendData ? 'Verbunden. Freigabe für den Versand erforderlich.' : 'Verbunden.')
+      if (sendData) setSendPending(true)
     }
     channel.onclose = () => {
       if (phase !== 'received') setMessage('Verbindung beendet.')
     }
+  }
+
+  function sendDataNow() {
+    const serialized = JSON.stringify(data)
+    if (serialized.length > MAX_TRANSFER_BYTES) { setMessage('Der Datenexport ist zu groß (maximal 5 MB). Bitte exportiere eine Datei in den Einstellungen.'); return }
+    const channel = channelRef.current
+    if (!channel || channel.readyState !== 'open') { setMessage('Die Verbindung ist nicht mehr offen.'); return }
+    const total = Math.ceil(serialized.length / CHUNK_SIZE)
+    for (let index = 0; index < total; index++) channel.send(JSON.stringify({ kind: 'data', index, total, value: serialized.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE) }))
+    setSendPending(false)
+    setMessage('Übertragung läuft. Lass beide Geräte geöffnet.')
   }
 
   async function createDesktopCode() {
@@ -205,6 +214,7 @@ export default function DeviceTransfer() {
         <button className="btn btn-soft" onClick={() => { setScanning(true); setMessage('Scanne den QR-Code am Desktop.') }}><Icon name="spark" size={15} /> Handy verbinden</button>
       </div>}
       {message && <p className="device-transfer__message" role="status">{message}</p>}
+      {sendPending && <div className="device-transfer__confirm"><strong>Daten jetzt übertragen?</strong><span>Dein Calira-Tagebuch wird direkt an das verbundene Gerät gesendet (max. 5 MB).</span><button className="btn btn-soft btn-block" onClick={sendDataNow}>Übertragung freigeben</button></div>}
       {qr && <QR key={qr} value={qr} label="Einmaliger Calira-Kopplungscode" />}
       {phase === 'offer' && <button className="btn btn-soft btn-block" onClick={() => { setScanning(true); setMessage('Scanne jetzt den Antwort-Code auf deinem Handy.') }}>Antwort-Code scannen</button>}
       {phase === 'answer' && <button className="btn btn-soft btn-block" onClick={async () => {

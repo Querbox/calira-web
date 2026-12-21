@@ -3103,3 +3103,19 @@
   .desktop-brand { left: 38px; }
   .app__main { padding-right: 72px; padding-left: 72px; }
 }
+
+@media (min-width: 1100px) {
+  .app__main--home { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-content: start; }
+  .app__main--home > .page-header,
+  .app__main--home > .section__head,
+  .app__main--home > .slots,
+  .app__main--home > .legal-footer { grid-column: 1 / -1; }
+  .app__main--home > .forecast-hero { grid-column: span 7; min-height: 230px; }
+  .app__main--home > .week-progress { grid-column: span 5; align-content: center; }
+  .app__main--home > .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app__main--home > .section:not(.week-progress) { grid-column: span 6; }
+  .app__main--history { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app__main--history > .page-header,
+  .app__main--history > .stats,
+  .app__main--history > .legal-footer { grid-column: 1 / -1; }
+}

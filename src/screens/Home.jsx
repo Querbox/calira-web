@@ -151,7 +151,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* ─── HERO: Forecast (Kopfschmerz-Wahrscheinlichkeit) ─── */}
+      {/* ─── Persönlicher Verlaufsindikator ─── */}
       <ForecastHero forecast={forecast} />
 
       <WeekProgress checkIns={data.checkIns} />
@@ -380,7 +380,7 @@ function ForecastHero({ forecast }) {
       <div className="forecast-hero forecast-hero--idle">
         <div className="forecast-hero__icon"><Icon name="spark" size={18} /></div>
         <div className="forecast-hero__body">
-          <div className="forecast-hero__eyebrow">Kopfschmerz-Wahrscheinlichkeit</div>
+          <div className="forecast-hero__eyebrow">Persönlicher Verlaufshinweis</div>
           <div className="forecast-hero__hint">
             {ins
               ? <>Prognose erscheint nach <em>{ins.needed}</em> Tracking-Tagen · noch <em>{ins.needed - ins.daysTracked}</em>.</>
@@ -398,13 +398,13 @@ function ForecastHero({ forecast }) {
     <div className="forecast-hero" style={{ '--risk': color }}>
       <div className="forecast-hero__top">
         <div className="forecast-hero__eyebrow">
-          <Icon name="spark" size={13} /> Kopfschmerz-Wahrscheinlichkeit
+          <Icon name="spark" size={13} /> Persönlicher Verlaufshinweis
         </div>
         <div className="forecast-hero__chip" style={{ color }}>{riskLabel(peakRisk)}</div>
       </div>
       <div className="forecast-hero__main">
         <span className="forecast-hero__num" style={{ color }}>{peakRisk}</span>
-        <span className="forecast-hero__pct" style={{ color }}>%</span>
+        <span className="forecast-hero__pct" style={{ color }}> / 100</span>
         <span className="forecast-hero__peak">
           Spitze gegen <em>{peakClock}</em>
         </span>
@@ -414,7 +414,7 @@ function ForecastHero({ forecast }) {
           ? 'Aus Luftdruck geschätzt — verfeinert sich mit deinen Check-ins.'
           : hasPressure
           ? 'Aus deinen Check-ins + Luftdruck der nächsten Stunden.'
-          : 'Aus deinen Check-ins der letzten Tage.'}
+          : 'Aus deinen Check-ins der letzten Tage. Kein medizinischer Messwert oder eine Vorhersage.'}
       </div>
     </div>
   )

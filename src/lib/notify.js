@@ -287,8 +287,8 @@ export function evaluateTriggers({ data, dayPressure, now = new Date() }) {
       if (risk != null && risk >= 65) {
         events.push({
           key: `risk:${key}:${nextHour}`,
-          title: 'Erhöhtes Kopfschmerz-Risiko',
-          body: `Gegen ${String(nextHour).padStart(2, '0')}:00 zeigt deine Kurve ${Math.round(risk)} %. Vielleicht Bildschirmpause, Wasser, kurze Ruhe.`,
+          title: 'Persönlicher Verlaufshinweis',
+          body: `Dein persönlicher Verlaufshinweis liegt gegen ${String(nextHour).padStart(2, '0')}:00 höher als üblich. Vielleicht tut dir eine kurze Pause gut.`,
           cooldown: 2 * 3600 * 1000,
         })
       }
@@ -434,19 +434,19 @@ export function diagnose({ data, dayPressure, now = new Date(), prefs: suppliedP
     if (!Array.isArray(combined)) {
       detail = base?.insufficient
         ? `noch ${base.needed - base.daysTracked} Tracking-Tage bis Prognose`
-        : 'Risiko-Kurve nicht verfügbar'
+        : 'Verlaufshinweis nicht verfügbar'
     } else {
       const nextHour = Math.min(23, hour + 1)
       const risk = combined[nextHour]
       if (risk == null) detail = 'Risiko-Kurve hat keinen Wert'
-      else if (risk < 65) detail = `nächste Stunde: ${Math.round(risk)} % (Schwelle ≥ 65)`
+      else if (risk < 65) detail = `nächste Stunde: persönlicher Hinweis unter der Benachrichtigungsschwelle`
       else {
         const last = fired[`risk:${key}:${nextHour}`]
         if (last) detail = `bereits gesendet ${new Date(last).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`
-        else { detail = `${Math.round(risk)} % gegen ${nextHour}:00 — feuert beim nächsten Tick`; armed = true }
+        else { detail = `persönlicher Verlaufshinweis gegen ${nextHour}:00 — feuert beim nächsten Tick`; armed = true }
       }
     }
-    rows.push({ id: 'risk', label: 'Risiko-Vorschau', armed, detail })
+    rows.push({ id: 'risk', label: 'Verlaufshinweis', armed, detail })
   }
 
   // Flare

@@ -161,16 +161,18 @@ export default function Legal({ section = 'imprint', onClose }) {
           <div className="legal__data-row">
             <div className="legal__data-row-title">Wetterdaten von Open-Meteo (optional)</div>
             <p>
-              Wenn du im Check-in oder im Tagesverlauf das Wetter aktivierst, geschieht Folgendes:
+              Wenn Calira Wetter- oder Luftdruckwerte lädt, geschieht Folgendes:
             </p>
             <ul className="legal__list">
               <li>
-                Calira fragt deinen <em>ungefähren Standort</em> ab
-                (Geolocation-API — du musst explizit zustimmen).
-                In der iOS-App fragt Calira beim ersten Wetterabruf; iOS merkt sich deine Auswahl.
+                Calira fragt deinen <em>ungefähren Standort</em> über die Geolocation-API ab — du musst explizit zustimmen.
+                In der Webversion wird die zuletzt verwendete Position auf etwa 1 km gerundet und bis zu 30 Tage
+                lokal auf deinem Gerät gespeichert, damit bei einer nur vorübergehenden Browserfreigabe nicht
+                bei jedem App-Start erneut gefragt wird. Du kannst sie in den Einstellungen löschen.
+                In der iOS-App fragt Calira beim ersten Wetterabruf; iOS verwaltet die Berechtigung.
               </li>
               <li>
-                Die Koordinaten (Breitengrad/Längengrad) werden an{' '}
+                Die gerundeten Koordinaten (Breitengrad/Längengrad) werden an{' '}
                 <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a>{' '}
                 (Open-Meteo, Bremgarten BE, Schweiz) gesendet, um Druck-, Temperatur- und Wettercode-Werte
                 abzurufen.

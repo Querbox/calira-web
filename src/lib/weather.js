@@ -8,8 +8,11 @@ import { Capacitor } from '@capacitor/core'
 
 const CACHE_KEY = 'calira:weather:cache'
 const CACHE_TTL = 20 * 60 * 1000 // 20 min
+const LOCATION_CACHE_KEY = 'calira:location:approx:v1'
+const LOCATION_CACHE_TTL = 30 * 24 * 60 * 60 * 1000 // 30 days
 let nativeLocationRequest = null
 let nativeLocationCache = null
+let browserLocationRequest = null
 
 export async function fetchWeather() {
   // Check cache first
@@ -65,14 +68,82 @@ function getPosition() {
   if (Capacitor.isNativePlatform()) {
     return getNativePosition()
   }
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject('no geolocation')
+  if (browserLocationRequest) return browserLocationRequest
+  browserLocationRequest = getBrowserPosition()
+  return browserLocationRequest.finally(() => { browserLocationRequest = null })
+}
+
+async function getBrowserPosition() {
+  const saved = readSavedLocation()
+  let permission = 'unknown'
+  try {
+    if (navigator.permissions?.query) {
+      permission = (await navigator.permissions.query({ name: 'geolocation' })).state
+    }
+  } catch { /* Some browsers do not expose geolocation permission state. */ }
+
+  if (permission === 'denied') {
+    clearSavedLocation()
+    throw new Error('location permission denied')
+  }
+
+  // Browsers can forget a one-time grant after the app closes. Reuse the
+  // locally stored approximate position instead of prompting on every launch.
+  if (saved && Date.now() - saved.savedAt < LOCATION_CACHE_TTL && permission !== 'granted') {
+    return positionFromSaved(saved)
+  }
+  if (saved && Date.now() - saved.savedAt < 24 * 60 * 60 * 1000) {
+    return positionFromSaved(saved)
+  }
+  if (!navigator.geolocation) throw new Error('no geolocation')
+
+  const position = await new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: false,
       timeout: 8000,
       maximumAge: 10 * 60 * 1000,
     })
   })
+  saveApproximateLocation(position)
+  const savedPosition = readSavedLocation()
+  return savedPosition ? positionFromSaved(savedPosition) : position
+}
+
+function readSavedLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCATION_CACHE_KEY) || 'null')
+    if (Number.isFinite(saved?.latitude) && Number.isFinite(saved?.longitude) && Number.isFinite(saved?.savedAt)) return saved
+  } catch { /* Location cache is optional. */ }
+  return null
+}
+
+function positionFromSaved(saved) {
+  return { coords: { latitude: saved.latitude, longitude: saved.longitude, accuracy: 1500 }, timestamp: saved.savedAt }
+}
+
+function saveApproximateLocation(position) {
+  try {
+    localStorage.setItem(LOCATION_CACHE_KEY, JSON.stringify({
+      // Two decimal places are enough for regional weather and avoid retaining
+      // a precise device location in the app's local storage.
+      latitude: Math.round(position.coords.latitude * 100) / 100,
+      longitude: Math.round(position.coords.longitude * 100) / 100,
+      savedAt: Date.now(),
+    }))
+  } catch { /* Continue with the current location if storage is unavailable. */ }
+}
+
+export function hasSavedLocation() {
+  return !!readSavedLocation()
+}
+
+export function clearSavedLocation() {
+  try { localStorage.removeItem(LOCATION_CACHE_KEY) } catch { /* Storage may be disabled. */ }
+  try {
+    const keys = Object.keys(sessionStorage).filter((key) => key.startsWith('calira:weather:'))
+    keys.forEach((key) => sessionStorage.removeItem(key))
+  } catch { /* Weather cache is optional. */ }
+  nativeLocationCache = null
 }
 
 async function getNativePosition() {

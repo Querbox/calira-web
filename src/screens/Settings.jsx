@@ -7,7 +7,7 @@ import Icon from '../components/Icon'
 import PrintReport from '../components/PrintReport'
 import DeviceTransfer from '../components/DeviceTransfer'
 import { getPrefs, setPrefs, permissionStatus, requestPermission, refreshPermissionStatus, syncNativeNotifications, fireTest, diagnose, triggerNow, isStandalone, isIOS } from '../lib/notify'
-import { fetchDayPressure } from '../lib/weather'
+import { fetchDayPressure, hasSavedLocation, clearSavedLocation } from '../lib/weather'
 import { todayKey } from '../lib/storage'
 
 const THEMES = [
@@ -31,6 +31,7 @@ export default function Settings() {
   const total = data.checkIns.length + data.medications.length + (data.supplements?.length || 0) + data.flares.length
   const fileInput = useRef(null)
   const [printing, setPrinting] = useState(false)
+  const [locationStored, setLocationStored] = useState(hasSavedLocation())
 
   async function onImportFile(e) {
     const file = e.target.files?.[0]
@@ -108,6 +109,23 @@ export default function Settings() {
       <NotificationsCard />
 
       <DeviceTransfer />
+
+      <SettingsCard icon="cloud" title="Standort & Wetter">
+        <p className="settings-row__hint">
+          Damit die Standortabfrage nicht bei jedem App-Start wiederkommt, merkt sich Calira den letzten Standort grob gerundet (etwa 1 km) für bis zu 30 Tage — nur lokal auf diesem Gerät und nur für Wetter und Luftdruck.
+        </p>
+        {locationStored ? (
+          <button className="btn btn-soft btn-block" style={{ marginTop: 12 }} onClick={() => {
+            if (!confirm('Gespeicherten Standort und Wetter-Cache löschen? Beim nächsten Wetterabruf kann Calira wieder nach dem Standort fragen.')) return
+            clearSavedLocation()
+            setLocationStored(false)
+          }}>
+            <Icon name="trash" size={15} /> Gespeicherten Standort löschen
+          </button>
+        ) : (
+          <p className="settings-row__hint" style={{ marginTop: 10 }}>Noch kein Standort gespeichert. Beim ersten Wetterabruf fragt dein Browser oder iPhone nach der Freigabe.</p>
+        )}
+      </SettingsCard>
 
       {/* ───────────────── Daten ───────────────── */}
       <SettingsCard icon="download" title="Deine Daten" meta={`${total} Einträge`}>

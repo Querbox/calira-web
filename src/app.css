@@ -3145,3 +3145,13 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   outline: 3px solid var(--clay);
   outline-offset: 3px;
 }
+
+.sheet__progress {
+  margin: 8px 26px 0;
+  color: var(--ink-faint);
+  font: 500 12px/1.4 var(--sans);
+  letter-spacing: 0;
+}
+@media (min-width: 700px) {
+  .sheet__progress { margin-right: 32px; margin-left: 32px; font-size: 13px; }
+}

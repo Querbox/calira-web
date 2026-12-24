@@ -153,6 +153,7 @@ export default function CheckInSheet({ defaultSlot, existing, onClose }) {
             <div key={i} className={`sheet__step ${i === step ? 'is-active' : ''} ${i < step ? 'is-done' : ''}`} />
           ))}
         </div>
+        <p className="sheet__progress" aria-live="polite">Schritt {step + 1} von {stepCount} · {['Schmerzstärke', 'Schmerz beschreiben', 'Begleitsymptome', 'Mögliche Auslöser', 'Alltag und Belastung', 'Wetter und Notiz'][step]}</p>
 
         {step === 0 && (
           <div className="sheet__body">

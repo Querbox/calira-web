@@ -3118,4 +3118,8 @@
   .app__main--history > .page-header,
   .app__main--history > .stats,
   .app__main--history > .legal-footer { grid-column: 1 / -1; }
+  .app__main--supplements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .app__main--supplements > .page-header,
+  .app__main--supplements > .legal-footer { grid-column: 1 / -1; }
+  .app__main--supplements > * { min-width: 0; }
 }

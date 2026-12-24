@@ -3123,3 +3123,25 @@
   .app__main--supplements > .legal-footer { grid-column: 1 / -1; }
   .app__main--supplements > * { min-width: 0; }
 }
+
+/* ─── Readability and input comfort ─────────────────────────── */
+@media (max-width: 520px) {
+  .app__main { padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+  .slots { gap: 8px; }
+  .slot-tile { padding: 12px 10px; min-height: 124px; }
+  .slot-tile__label { font-size: 15px; }
+  .slot-tile__cta { font-size: 11px; }
+}
+@media (hover: hover) {
+  .btn-soft:hover, .btn-accent:hover, .btn-primary:hover { filter: brightness(.97); }
+}
+@media (min-width: 960px) {
+  .tabbar__item { min-height: 52px; }
+  .tabbar__item:hover { background: color-mix(in srgb, var(--clay) 7%, var(--bg-card)); }
+  .app__main { gap: 26px; }
+}
+button, a, select, input, textarea { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--clay);
+  outline-offset: 3px;
+}
